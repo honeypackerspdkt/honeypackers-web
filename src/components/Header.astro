@@ -1,8 +1,9 @@
 ---
-import { catNav, nav, promises, site } from '../site';
+import { boxImg, nav, productMenu, promises, site } from '../site';
 import { icon } from '../lib/icons';
 const path = Astro.url.pathname;
-const current = (href: string) => (path.startsWith(href) ? 'page' : undefined);
+const current = (href: string) => (href === '/' ? (path === '/' ? 'page' : undefined) : path.startsWith(href) ? 'page' : undefined);
+const inProducts = path.startsWith('/shop/') || path.startsWith('/products/') || path.startsWith('/product/');
 const q = Astro.url.searchParams?.get?.('q') ?? '';
 ---
 
@@ -20,7 +21,13 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
           <Fragment set:html={icon.search(18)} />
           <input name="q" type="search" placeholder="Search boxes" aria-label="Search boxes" />
         </form>
-        {nav.map((l) => <a href={l.href} aria-current={current(l.href)}>{l.label}</a>)}
+        <a href="/" aria-current={current('/')}>Home</a>
+        <p class="menu__title">Products</p>
+        {productMenu.flatMap((g) => g.items).map((it) => (
+          <a class="menu__product" href={it.href}><img src={boxImg(it.img, true)} alt="" width="48" height="30" loading="lazy" decoding="async" />{it.label}</a>
+        ))}
+        <a class="menu__product" href="/shop/">All boxes</a>
+        {nav.slice(1).map((l) => <a href={l.href} aria-current={current(l.href)}>{l.label}</a>)}
         <a href="/account/#orders" aria-current={current('/account/')}>My orders</a>
         <a href="/account/#profile">Profile &amp; address</a>
       </nav>
@@ -32,9 +39,6 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
       <Fragment set:html={icon.search(18)} />
       <input name="q" type="search" value={q} placeholder="Search boxes: 3 ply, 300×200…" aria-label="Search boxes" />
     </form>
-    <nav class="shop-nav" aria-label="Main">
-      {nav.slice(0, 3).map((l) => <a href={l.href} aria-current={current(l.href)}>{l.label}</a>)}
-    </nav>
     <div class="shop-header__icons">
       <details class="acct" data-acct>
         <summary class="acct__btn" aria-label="Account">
@@ -63,9 +67,39 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
       </button>
     </div>
   </div>
-  <nav class="cat-bar" aria-label="Box categories">
-    <div class="container cat-bar__in">
-      {catNav.map((l) => <a href={l.href}>{l.label}</a>)}
+  <!-- main menu: Home · Products (dropdown with every box type) · Custom size · Bulk & enquiries -->
+  <nav class="mnav" aria-label="Main">
+    <div class="container mnav__in">
+      <a class="mnav__top" href="/" aria-current={current('/')}>Home</a>
+      <div class="mnav__item" data-mnav>
+        <button class="mnav__top mnav__btn" type="button" aria-expanded="false" aria-controls="mnav-products" aria-current={inProducts ? 'page' : undefined}>
+          Products <Fragment set:html={icon.chevron(16)} />
+        </button>
+        <div class="mnav__panel" id="mnav-products">
+          <div class="mnav__groups">
+            {productMenu.map((g) => (
+              <div class="mnav__group">
+                <p class="mnav__title">{g.title}</p>
+                {g.items.map((it) => (
+                  <a class="mnav__link" href={it.href}>
+                    <img src={boxImg(it.img, true)} alt="" width="96" height="60" loading="lazy" decoding="async" />
+                    <span><b>{it.label}</b><small>{it.note}</small></span>
+                  </a>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div class="mnav__foot">
+            <span>Ready sizes in packs, or any size made to order.</span>
+            <a href="/shop/">View all boxes <Fragment set:html={icon.arrow(16)} /></a>
+          </div>
+        </div>
+      </div>
+      {nav.slice(1).map((l) => (
+        <a class="mnav__top" href={l.href} aria-current={current(l.href)}>
+          {l.short ? <><span class="mnav__full">{l.label}</span><span class="mnav__short">{l.short}</span></> : l.label}
+        </a>
+      ))}
     </div>
   </nav>
 </header>
@@ -99,9 +133,33 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
     document.addEventListener('keydown', (e) => e.key === 'Escape' && (acct.open = false));
   }
 
-  // The site is static, so the query (?ply=5) is only known in the browser: mark the matching category.
-  const here = location.pathname + location.search;
-  document.querySelectorAll<HTMLAnchorElement>('.cat-bar a').forEach((a) => {
-    if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page');
-  });
+  // Products dropdown: opens on hover (mouse) and on click / tap; Escape or a click elsewhere closes it.
+  const item = document.querySelector<HTMLElement>('[data-mnav]');
+  if (item) {
+    const btn = item.querySelector<HTMLButtonElement>('.mnav__btn')!;
+    const set = (open: boolean) => {
+      item.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    let t = 0;
+    /** Opened by the mouse just now: the click that follows keeps it open instead of closing it. */
+    let byHover = false;
+    const hover = matchMedia('(hover: hover) and (pointer: fine)');
+    item.addEventListener('mouseenter', () => {
+      if (!hover.matches) return;
+      clearTimeout(t);
+      if (!item.classList.contains('is-open')) byHover = true;
+      set(true);
+    });
+    item.addEventListener('mouseleave', () => hover.matches && (t = window.setTimeout(() => set(false), 150)));
+    btn.addEventListener('click', () => {
+      if (byHover) return void (byHover = false);
+      set(!item.classList.contains('is-open'));
+    });
+    document.addEventListener('click', (e) => !item.contains(e.target as Node) && set(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && item.classList.contains('is-open')) (set(false), btn.focus());
+    });
+    item.addEventListener('focusout', (e) => !item.contains(e.relatedTarget as Node) && set(false));
+  }
 </script>

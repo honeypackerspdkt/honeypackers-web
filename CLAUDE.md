@@ -12,7 +12,12 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   packaging store (owner's reference: upack.in, layout only): 3 promo banners, 6 packaging-category tiles (drawn boxes, link to
   `/shop/?ply=n` or the builder), ready-to-order tiles, box builder (`lib/box-builder.ts`: real price via box-core `priceCustomBox`,
   order link to `/custom-box/`, enquiry text; `/?box=diecut|printed#configure` presets it), service badges, quote band (`EnquiryForm`), FAQ.
-  Header has a category bar (`catNav` in `site.ts`) on every page.
+  Header menu bar on every page (owner's choice 16 Dec 2026, `nav` + `productMenu` in `site.ts`): Home · Products ▾ (dropdown: By
+  strength 3 / 5 / 7 ply, By type die-cut mailer / printed / custom size, each with a photo, + View all boxes) · Custom size ·
+  Bulk & enquiries ("Enquiries" on phones). Photos in `public/images/boxes/box-<name>.webp` (800×500) and `-thumb.webp` (192×120):
+  free Pexels / Unsplash photos (licence: free commercial use, no credit), cropped so no other company's branding shows;
+  Printed boxes is a rendered carton (`carton3d` `snapshot(..., { print })`). Replace with the owner's own photos when available.
+  Home promo banners and category tiles use the same photos.
   Logo `public/honey-packers-logo-header.webp` (cropped from `honey-packers-logo-precision.webp`), PNG icons, `site.webmanifest`, OG image.
 - Storefront: `src/pages`: `index` (home), `shop` (grid + filters/sort/search), `products/[slug]` (static product pages) +
   `product/` (any product by `?p=`), `checkout` (one page: boxes, delivery, inline SMS sign-in + details, pay), `custom-box`, `account`,

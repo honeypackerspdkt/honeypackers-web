@@ -16,6 +16,7 @@ export const icon = {
   check: (s?: number) => svg('<path d="M20 6 9 17l-5-5"/>', s),
   minus: (s?: number) => svg('<path d="M5 12h14"/>', s),
   plus: (s?: number) => svg('<path d="M12 5v14M5 12h14"/>', s),
+  chevron: (s?: number) => svg('<path d="m6 9 6 6 6-6"/>', s),
   arrow: (s?: number) => svg('<path d="M5 12h14M13 6l6 6-6 6"/>', s),
   print: (s?: number) => svg('<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>', s),
   layers: (s?: number) => svg('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/>', s),

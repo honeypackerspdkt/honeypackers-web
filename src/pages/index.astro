@@ -1,12 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import EnquiryForm from '../components/EnquiryForm.astro';
-import { BOX_W, BOX_H, boxSvgInner, cartonData } from '../lib/box-svg';
 import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
 import { productHref } from '../lib/catalog';
-import { site, waHref } from '../site';
+import { boxImg, site, waHref } from '../site';
 import { icon } from '../lib/icons';
 import '../styles/home.css';
 
@@ -19,20 +18,21 @@ const plies = new Set(products.map((p) => p.ply));
 /** Shop filter when ready boxes of that ply exist, otherwise the box builder. */
 const plyHref = (n: number) => (plies.has(n as 3 | 5 | 7) ? `/shop/?ply=${n}` : '#configure');
 
-type Link = { href: string; preset?: boolean; style?: string; print?: string; dims: { length: number; width: number; height: number }; yaw: number };
+/** `img`: photo in public/images/boxes (see productMenu in site.ts). */
+type Link = { href: string; preset?: boolean; style?: string; print?: string; img: string };
 const promos: (Link & { tone: string; kicker: string; title: string; cta: string })[] = [
-  { tone: 'orange', kicker: 'Ready sizes', title: 'Corrugated boxes in ready packs', cta: 'Shop boxes', href: '/shop/', dims: { length: 400, width: 300, height: 250 }, yaw: -0.62 },
-  { tone: 'cream', kicker: '1 colour or multicolour', title: 'Custom printed boxes, priced instantly', cta: 'Start customising', href: '#configure', preset: true, print: '1', dims: { length: 300, width: 300, height: 300 }, yaw: -0.5 },
-  { tone: 'brown', kicker: 'Built for heavy loads', title: 'Export boxes in 5 and 7 ply', cta: 'Get a quote', href: '#quote', dims: { length: 500, width: 400, height: 400 }, yaw: -0.75 },
+  { tone: 'orange', kicker: 'Ready sizes', title: 'Corrugated boxes in ready packs', cta: 'Shop boxes', href: '/shop/', img: 'custom' },
+  { tone: 'cream', kicker: '1 colour or multicolour', title: 'Custom printed boxes, priced instantly', cta: 'Start customising', href: '#configure', preset: true, print: '1', img: 'printed' },
+  { tone: 'brown', kicker: 'Built for heavy loads', title: 'Export boxes in 5 and 7 ply', cta: 'Get a quote', href: '#quote', img: '7ply' },
 ];
 
 const cats: (Link & { name: string; note: string })[] = [
-  { name: '3 ply boxes', note: 'Light goods and e-commerce parcels', href: plyHref(3), dims: { length: 250, width: 200, height: 120 }, yaw: -0.6 },
-  { name: '5 ply boxes', note: 'Heavier goods and warehouse stacking', href: plyHref(5), dims: { length: 400, width: 300, height: 250 }, yaw: -0.7 },
-  { name: '7 ply & export', note: 'Very heavy and export loads', href: plyHref(7), dims: { length: 500, width: 400, height: 400 }, yaw: -0.55 },
-  { name: 'Die-cut mailers', note: 'Neat mailer boxes for products you ship', href: '#configure', preset: true, style: 'diecut', dims: { length: 320, width: 240, height: 90 }, yaw: -0.85 },
-  { name: 'Printed boxes', note: 'Your brand on the box', href: '#configure', preset: true, print: '1', dims: { length: 300, width: 300, height: 300 }, yaw: -0.5 },
-  { name: 'Custom size', note: 'Any inside size, priced instantly', href: '/custom-box/', dims: { length: 600, width: 200, height: 200 }, yaw: -0.65 },
+  { name: '3 ply boxes', note: 'Light goods and e-commerce parcels', href: plyHref(3), img: '3ply' },
+  { name: '5 ply boxes', note: 'Heavier goods and warehouse stacking', href: plyHref(5), img: '5ply' },
+  { name: '7 ply & export', note: 'Very heavy and export loads', href: plyHref(7), img: '7ply' },
+  { name: 'Die-cut mailers', note: 'Neat mailer boxes for products you ship', href: '#configure', preset: true, style: 'diecut', img: 'diecut' },
+  { name: 'Printed boxes', note: 'Your brand on the box', href: '#configure', preset: true, print: '1', img: 'printed' },
+  { name: 'Custom size', note: 'Any inside size, priced instantly', href: '/custom-box/', img: 'custom' },
 ];
 
 const checklist = ['Live 3D preview and instant price', 'Any inside size, in mm or inch', '3, 5 or 7 ply with the strength (BS) shown', 'Plain, 1 colour or multicolour, with your logo placed where you want'];
@@ -107,7 +107,7 @@ const faqs = [
         <a class={`promo promo--${p.tone}`} href={p.href} data-preset={p.preset ? '' : undefined} data-style={p.style} data-print={p.print}>
           <small>{p.kicker}</small>
           <h3>{p.title}</h3>
-          <div class="promo__art box3d" aria-hidden="true"><svg viewBox={`0 0 ${BOX_W} ${BOX_H}`} data-carton={cartonData(p.dims, { yaw: p.yaw, pitch: 0.5 })} set:html={boxSvgInner(p.dims, { yaw: p.yaw, pitch: 0.5 }, false)} /></div>
+          <div class="promo__art" aria-hidden="true"><img src={boxImg(p.img)} alt="" width="800" height="500" loading="lazy" decoding="async" /></div>
           <b>{p.cta} <span aria-hidden="true">→</span></b>
         </a>
       ))}
@@ -123,7 +123,7 @@ const faqs = [
       <div class="cats2 chap-item">
         {cats.map((c) => (
           <a class="cat2" href={c.href} data-preset={c.preset ? '' : undefined} data-style={c.style} data-print={c.print}>
-            <div class="cat2__img box3d" aria-hidden="true"><svg viewBox={`0 0 ${BOX_W} ${BOX_H}`} data-carton={cartonData(c.dims, { yaw: c.yaw, pitch: 0.5 })} set:html={boxSvgInner(c.dims, { yaw: c.yaw, pitch: 0.5 }, false)} /></div>
+            <div class="cat2__img"><img src={boxImg(c.img)} alt={c.name} width="800" height="500" loading="lazy" decoding="async" /></div>
             <div class="cat2__name">{c.name}</div>
             <div class="cat2__note">{c.note}</div>
           </a>

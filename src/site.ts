@@ -20,23 +20,43 @@ export const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
 export const waHref = (number: string, text?: string) => `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 
 /** Main menu. */
-export const nav = [
-  { href: '/shop/', label: 'Shop' },
+/**
+ * Main menu (every page, owner's choice 16 Dec 2026): Home · Products (dropdown) · Custom size · Bulk & enquiries.
+ * The Products dropdown lists every box type in two groups, each with a photo (public/images/boxes: free Pexels /
+ * Unsplash photos, Printed boxes a rendered carton; replace them with own photos when available).
+ */
+export const nav: { href: string; label: string; short?: string }[] = [
+  { href: '/', label: 'Home' },
   { href: '/custom-box/', label: 'Custom size' },
-  { href: '/contact/', label: 'Bulk & enquiries' },
+  { href: '/contact/', label: 'Bulk & enquiries', short: 'Enquiries' }, // short: phone menu bar
 ];
 
-/** Category bar under the header (every page). */
-export const catNav = [
-  { href: '/shop/', label: 'All boxes' },
-  { href: '/shop/?ply=3', label: '3 ply boxes' },
-  { href: '/shop/?ply=5', label: '5 ply boxes' },
-  { href: '/shop/?ply=7', label: '7 ply & export' },
-  { href: '/?box=diecut#configure', label: 'Die-cut mailers' },
-  { href: '/?box=printed#configure', label: 'Printed boxes' },
-  { href: '/custom-box/', label: 'Custom size' },
-  { href: '/contact/', label: 'Bulk & enquiries' },
+export interface ProductLink {
+  href: string;
+  label: string;
+  note: string;
+  /** Picture name in public/images/boxes (box-<img>.webp and box-<img>-thumb.webp). */
+  img: string;
+}
+export const productMenu: { title: string; items: ProductLink[] }[] = [
+  {
+    title: 'By strength',
+    items: [
+      { href: '/shop/?ply=3', label: '3 ply boxes', note: 'Light goods and e-commerce parcels', img: '3ply' },
+      { href: '/shop/?ply=5', label: '5 ply boxes', note: 'Heavier goods and warehouse stacking', img: '5ply' },
+      { href: '/shop/?ply=7', label: '7 ply & export boxes', note: 'Very heavy and export loads', img: '7ply' },
+    ],
+  },
+  {
+    title: 'By type',
+    items: [
+      { href: '/?box=diecut#configure', label: 'Die-cut mailer boxes', note: 'Neat mailers for products you ship', img: 'diecut' },
+      { href: '/?box=printed#configure', label: 'Printed boxes', note: '1 colour or multicolour, your logo', img: 'printed' },
+      { href: '/custom-box/', label: 'Custom size boxes', note: 'Any inside size, priced instantly', img: 'custom' },
+    ],
+  },
 ];
+export const boxImg = (name: string, thumb = false) => `/images/boxes/box-${name}${thumb ? '-thumb' : ''}.webp`;
 
 /** The strip above the header. Facts only: things the site really does. */
 export const promises = ['GST invoice with every order', 'Secure online payment', 'Any size made to order'];

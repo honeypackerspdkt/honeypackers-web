@@ -551,8 +551,37 @@ let queue: Promise<unknown> = Promise.resolve();
 const snaps = new Map<string, Promise<string | null>>();
 
 /** A picture (blob URL, 360 × 290 at 2×) of a closed carton of these inside sizes, or null without WebGL. */
-export function snapshot(d: Dims, view: View): Promise<string | null> {
-  const key = `${d.length}x${d.width}x${d.height}@${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}`;
+/** Sample print for "printed box" pictures: a logo mark and a line of text on the front, in carton ink. */
+function samplePrint(d: Dims, text: string): Texture {
+  const p = palette();
+  const w = 900;
+  const h = Math.round((w * d.height) / d.length);
+  return canvasTexture(
+    printLayer(w, h, (c) => {
+      c.fillStyle = p.ink;
+      c.strokeStyle = p.ink;
+      const s = Math.min(w, h * 1.6);
+      // a simple round logo mark
+      c.lineWidth = s * 0.018;
+      c.beginPath();
+      c.arc(w / 2, h * 0.36, s * 0.1, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(w / 2 - s * 0.055, h * 0.36 + s * 0.035);
+      c.lineTo(w / 2, h * 0.36 - s * 0.05);
+      c.lineTo(w / 2 + s * 0.055, h * 0.36 + s * 0.035);
+      c.closePath();
+      c.fill();
+      c.font = `800 ${s * 0.1}px ${p.font}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(text, w / 2, h * 0.66);
+    }, 31),
+  );
+}
+
+export function snapshot(d: Dims, view: View, opts: { print?: string } = {}): Promise<string | null> {
+  const key = `${d.length}x${d.width}x${d.height}@${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}${opts.print ? `#${opts.print}` : ''}`;
   let p = snaps.get(key);
   if (p) return p;
   p = queue.then(
@@ -568,7 +597,7 @@ export function snapshot(d: Dims, view: View): Promise<string | null> {
           }
         }
         if (!snapStage) return done(null);
-        snapStage.show(d, view);
+        snapStage.show(d, view, opts.print ? { front: samplePrint(d, opts.print) } : {});
         snapStage.renderer.domElement.toBlob((b) => done(b ? URL.createObjectURL(b) : null), 'image/webp', 0.92);
       }),
   );
