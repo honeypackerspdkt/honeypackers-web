@@ -18,6 +18,11 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   free Pexels / Unsplash photos (licence: free commercial use, no credit), cropped so no other company's branding shows;
   Printed boxes is a rendered carton (`carton3d` `snapshot(..., { print })`). Replace with the owner's own photos when available.
   Home promo banners and category tiles use the same photos.
+- Home top (owner's choice 16 Dec 2026): the 3D scroll hero and the carton following down the page are hidden (`showHero = false`
+  in index.astro; home.ts `motion()` runs without them, keeping the chapter slide-ins and the box calculator's 3D preview).
+  In their place: a carousel (`.hc`, home.ts `carousel()`): one big slide per box type from `productMenu` (photo `box-<name>-lg.webp`,
+  lowest box price for ply types), arrows, dots, swipe, autoplay every 6 s only while on screen and the page is still; then a
+  sliding row of every ready box (`.prow`, `productTile(..., { buy: true })`: Add + Buy now, which goes straight to checkout).
   Logo `public/honey-packers-logo-header.webp` (cropped from `honey-packers-logo-precision.webp`), PNG icons, `site.webmanifest`, OG image.
 - Storefront: `src/pages`: `index` (home), `shop` (grid + filters/sort/search), `products/[slug]` (static product pages) +
   `product/` (any product by `?p=`), `checkout` (one page: boxes, delivery, inline SMS sign-in + details, pay), `custom-box`, `account`,

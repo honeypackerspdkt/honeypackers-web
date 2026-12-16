@@ -17,7 +17,8 @@ export function stockText(p: Product): { text: string; cls: string; out: boolean
   return { text: `${p.stockQty.toLocaleString('en-IN')} in stock, ready to ship`, cls: 'stock-ok', out: false };
 }
 
-export function productTile(p: Product, href: string): string {
+/** `buy`: also a Buy now button (straight to checkout), used in the home page's sliding row. */
+export function productTile(p: Product, href: string, show: { buy?: boolean } = {}): string {
   const r = calcBox(p.spec);
   const st = stockText(p);
   const opts = p.packs.map((k) => `<option value="${k.qty}">${k.qty.toLocaleString('en-IN')} boxes · ${rs(k.price)}</option>`).join('');
@@ -35,6 +36,7 @@ export function productTile(p: Product, href: string): string {
         <select data-pack aria-label="Pack size">${opts}</select>
         <button class="btn btn--primary btn--sm" type="button" data-add ${st.out ? 'disabled' : ''}>${st.out ? 'Sold out' : 'Add'}</button>
       </div>
+      ${show.buy && !st.out ? '<button class="btn btn--ghost btn--sm tile__now" type="button" data-buy>Buy now</button>' : ''}
     </div>
   </article>`;
 }

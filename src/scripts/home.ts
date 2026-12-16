@@ -17,38 +17,42 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * Frame-time-independent easing, so it feels the same on 60, 90 and 120 Hz screens.
  */
 function motion() {
+  // The 3D hero is optional (hidden since 16 Dec 2026, owner's choice: a carousel instead, see carousel()). Without it there is
+  // no hero story and no following carton, but the chapter slide-ins and the box calculator's 3D preview still run.
   const hx = document.querySelector<HTMLElement>('[data-hx]');
-  if (!hx) return;
-  const box = hx.querySelector<HTMLElement>('[data-hx-box]')!;
-  const stage = hx.querySelector<HTMLElement>('[data-hx-stage]')!;
-  const slides = [...hx.querySelectorAll<HTMLElement>('[data-slide]')];
-  const bar = hx.querySelector<HTMLElement>('[data-hx-bar]')!;
-  const idx = hx.querySelector<HTMLElement>('[data-hx-idx]')!;
-  const cap = hx.querySelector<HTMLElement>('[data-hx-cap]')!;
-  const word = hx.querySelector<HTMLElement>('[data-hx-word]')!;
+  const box = hx?.querySelector<HTMLElement>('[data-hx-box]') ?? null;
+  const stage = hx?.querySelector<HTMLElement>('[data-hx-stage]') ?? null;
+  const slides = hx ? [...hx.querySelectorAll<HTMLElement>('[data-slide]')] : [];
+  const bar = hx?.querySelector<HTMLElement>('[data-hx-bar]') ?? null;
+  const idx = hx?.querySelector<HTMLElement>('[data-hx-idx]') ?? null;
+  const cap = hx?.querySelector<HTMLElement>('[data-hx-cap]') ?? null;
+  const word = hx?.querySelector<HTMLElement>('[data-hx-word]') ?? null;
   const captions = ['Designed to impress', 'Built for your brand'];
-  const words = [word.textContent || '', 'Impact'];
+  const words = [word?.textContent || '', 'Impact'];
   const chapters = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
   const quote = document.getElementById('quote');
   // The light trust strip above the footer: the carton fades out before it.
   const footer = document.querySelector<HTMLElement>('.trust-strip') ?? document.querySelector<HTMLElement>('.site-footer');
 
-  // The following carton: a click-through copy of the hero carton, fixed behind the page content.
-  const amb = document.createElement('div');
-  amb.className = 'hp-amb';
-  amb.setAttribute('aria-hidden', 'true');
-  const ambStage = stage.cloneNode(true) as HTMLElement;
-  ambStage.removeAttribute('data-hx-stage');
-  const ambBox = ambStage.querySelector<HTMLElement>('[data-hx-box]')!;
-  ambBox.removeAttribute('data-hx-box');
-  const ambWord = document.createElement('span');
-  ambWord.className = 'hp-amb__word';
-  amb.append(ambStage, ambWord);
-  document.body.append(amb); // last in the page: above section backgrounds, below content (z-index in home.css)
+  // The following carton: a click-through copy of the hero carton, fixed behind the page content (only with the hero).
+  let amb: HTMLElement | null = null, ambStage: HTMLElement | null = null, ambBox: HTMLElement | null = null, ambWord: HTMLElement | null = null;
+  if (stage) {
+    amb = document.createElement('div');
+    amb.className = 'hp-amb';
+    amb.setAttribute('aria-hidden', 'true');
+    ambStage = stage.cloneNode(true) as HTMLElement;
+    ambStage.removeAttribute('data-hx-stage');
+    ambBox = ambStage.querySelector<HTMLElement>('[data-hx-box]')!;
+    ambBox.removeAttribute('data-hx-box');
+    ambWord = document.createElement('span');
+    ambWord.className = 'hp-amb__word';
+    amb.append(ambStage, ambWord);
+    document.body.append(amb); // last in the page: above section backgrounds, below content (z-index in home.css)
+  }
 
   // The hero carton as a real 3D object (three.js), loaded after the page; it follows this CSS carton's animation.
   // The CSS carton stays hidden meanwhile (html.gl-wait) so a reload never shows one box and then the other.
-  const stages = [stage, ambStage];
+  const stages = [stage, ambStage].filter((x): x is HTMLElement => !!x);
   const fallback = () => stages.forEach((s) => s.classList.contains('hx__stage--gl') || s.classList.add('hx__stage--css'));
   import('./hero-3d')
     .then((m) => {
@@ -56,7 +60,11 @@ function motion() {
       const bbStage = document.querySelector<HTMLElement>('.bb__stage');
       const bbBox = bbStage?.querySelector<HTMLElement>('[data-bb-box]');
       if (bbStage && bbBox) stages.push(bbStage);
-      return Promise.all([m.mountHero3d(stage, box), m.mountHero3d(ambStage, ambBox), bbStage && bbBox ? m.mountHero3d(bbStage, bbBox, { print: false }) : null]);
+      return Promise.all([
+        stage && box ? m.mountHero3d(stage, box) : null,
+        ambStage && ambBox ? m.mountHero3d(ambStage, ambBox) : null,
+        bbStage && bbBox ? m.mountHero3d(bbStage, bbBox, { print: false }) : null,
+      ]);
     })
     .catch((e) => console.warn('[hero-3d] staying with the CSS carton', e))
     .finally(fallback);
@@ -64,7 +72,7 @@ function motion() {
   // Sit under the sticky shop header, not behind it.
   const header = document.querySelector<HTMLElement>('.shop-header');
   const hdr = () => (header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0);
-  const fitHeader = () => hx.style.setProperty('--hdr', `${hdr()}px`);
+  const fitHeader = () => hx?.style.setProperty('--hdr', `${hdr()}px`);
   fitHeader();
 
   let wanted = 0, shown = -1; // hero progress
@@ -82,6 +90,7 @@ function motion() {
   };
 
   const drawHero = (v: number) => {
+    if (!box || !stage || !bar || !idx || !cap || !word) return;
     box.style.setProperty('--ry', `${(-30 + v * 690).toFixed(2)}deg`);
     box.style.setProperty('--rx', `${(-19 + Math.sin(v * Math.PI * 2) * 11).toFixed(2)}deg`);
     box.style.setProperty('--rz', `${(Math.sin(v * Math.PI * 2) * 5).toFixed(2)}deg`);
@@ -118,6 +127,7 @@ function motion() {
   };
 
   const drawAmbient = (a: number) => {
+    if (!ambBox) return;
     ambBox.style.setProperty('--ry', `${(660 + a * 1600).toFixed(2)}deg`);
     ambBox.style.setProperty('--rx', `${(-19 + Math.sin(a * Math.PI * 5) * 14).toFixed(2)}deg`);
     ambBox.style.setProperty('--rz', `${(Math.sin(a * Math.PI * 3) * 7).toFixed(2)}deg`);
@@ -167,7 +177,7 @@ function motion() {
       const key = selected.dataset.chapter || '';
       targetLeft = selected.classList.contains('chap--r') ? 23 : 79;
       if (key === 'configure') targetLeft = 77;
-      if (key !== active) {
+      if (key !== active && ambWord) {
         active = key;
         ambWord.textContent = selected.dataset.word || '';
         ambWord.animate?.(
@@ -179,7 +189,7 @@ function motion() {
     ambLeft += (targetLeft - ambLeft) * damp(dt, 285);
     if (Math.abs(ambLeft - targetLeft) < 0.055) ambLeft = targetLeft;
     else if (Math.abs(ambLeft - targetLeft) > 0.07) moving = true;
-    ambStage.style.setProperty('--ambient-shift', `${(ambLeft - 50).toFixed(2)}vw`);
+    ambStage?.style.setProperty('--ambient-shift', `${(ambLeft - 50).toFixed(2)}vw`);
     return moving;
   };
 
@@ -201,6 +211,10 @@ function motion() {
 
   const measure = () => {
     if (reduced()) return;
+    if (!hx || !amb) {
+      if (!raf) raf = requestAnimationFrame(frame);
+      return;
+    }
     const top = hx.getBoundingClientRect().top + scrollY;
     const heroEnd = top + hx.offsetHeight;
     const hh = header?.offsetHeight ?? 0;
@@ -220,7 +234,7 @@ function motion() {
     if (reduced()) {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
-      amb.classList.remove('is-visible');
+      amb?.classList.remove('is-visible');
       slides.forEach((s, i) => {
         s.style.removeProperty('opacity');
         s.style.removeProperty('filter');
@@ -423,14 +437,75 @@ function featured() {
   const box = document.querySelector<HTMLElement>('[data-featured]');
   if (!box) return;
   const tiles = box.querySelector<HTMLElement>('[data-tiles]')!;
+  const step = (dir: number) => tiles.scrollBy({ left: dir * tiles.clientWidth * 0.85, behavior: reduced() ? 'auto' : 'smooth' });
+  box.querySelector('[data-prow-prev]')?.addEventListener('click', () => step(-1));
+  box.querySelector('[data-prow-next]')?.addEventListener('click', () => step(1));
   const built = new Set<string>(JSON.parse(box.dataset.built || '[]'));
   wireTiles(tiles);
   void catalog().then((r) => {
-    if (r.source === 'live') tiles.innerHTML = r.products.slice(0, 4).map((p) => productTile(p, productHref(p, built))).join('');
+    if (r.source === 'live') tiles.innerHTML = r.products.map((p) => productTile(p, productHref(p, built), { buy: true })).join('');
   });
 }
 
+/**
+ * The carousel at the top: one big slide per box type. Swipe / scroll (scroll-snap), arrows, dots; plays by itself every
+ * 6 s, pausing while the pointer or keyboard focus is on it, while the tab is hidden, or when motion is reduced.
+ */
+function carousel() {
+  const root = document.querySelector<HTMLElement>('[data-hc]');
+  if (!root) return;
+  const track = root.querySelector<HTMLElement>('[data-hc-track]')!;
+  const slides = [...root.querySelectorAll<HTMLElement>('[data-hc-slide]')];
+  const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-hc-dot]')];
+  const at = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+  const go = (i: number) => {
+    const n = (i + slides.length) % slides.length;
+    track.scrollTo({ left: n * track.clientWidth, behavior: reduced() ? 'auto' : 'smooth' });
+  };
+  const mark = () => {
+    const i = at();
+    dots.forEach((d, k) => (k === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+    slides.forEach((s, k) => (s.inert = k !== i));
+  };
+  let tick = 0, settle = 0;
+  track.addEventListener('scroll', () => {
+    cancelAnimationFrame(tick);
+    tick = requestAnimationFrame(mark);
+    // always come to rest exactly on one slide (an interrupted swipe or scroll can stop part-way)
+    clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      const target = at() * track.clientWidth;
+      if (Math.abs(track.scrollLeft - target) > 1) track.scrollTo({ left: target, behavior: reduced() ? 'auto' : 'smooth' });
+    }, 160);
+  }, { passive: true });
+  root.querySelector('[data-hc-prev]')!.addEventListener('click', () => go(at() - 1));
+  root.querySelector('[data-hc-next]')!.addEventListener('click', () => go(at() + 1));
+  dots.forEach((d, k) => d.addEventListener('click', () => go(k)));
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') go(at() + 1);
+    if (e.key === 'ArrowLeft') go(at() - 1);
+  });
+  let paused = false;
+  const pause = (on: boolean) => () => (paused = on);
+  root.addEventListener('pointerenter', pause(true));
+  root.addEventListener('pointerleave', pause(false));
+  root.addEventListener('focusin', pause(true));
+  root.addEventListener('focusout', pause(false));
+  track.addEventListener('touchstart', pause(true), { passive: true });
+  // Only slide by itself while the carousel is on screen and the page is not being scrolled: a programmatic smooth
+  // scroll of the track would otherwise interrupt the page's own smooth scrolling (anchor links, scrollIntoView).
+  let onScreen = true, pageScrolled = 0;
+  new IntersectionObserver(([e]) => (onScreen = e.isIntersecting), { threshold: 0.6 }).observe(root);
+  addEventListener('scroll', () => (pageScrolled = performance.now()), { passive: true });
+  setInterval(() => {
+    if (paused || document.hidden || reduced() || !onScreen || performance.now() - pageScrolled < 1500) return;
+    go(at() + 1);
+  }, 6000);
+  mark();
+}
+
 export function initHome() {
+  carousel();
   motion();
   reveals();
   featured();

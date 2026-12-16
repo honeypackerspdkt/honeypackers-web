@@ -5,16 +5,39 @@ import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
 import { productHref } from '../lib/catalog';
-import { boxImg, site, waHref } from '../site';
+import { boxImg, productMenu, site, waHref } from '../site';
+import { fromPrice } from '../lib/catalog';
 import { icon } from '../lib/icons';
 import '../styles/home.css';
 
 const { products } = await loadProducts(liveConfig());
 const built = new Set(products.map((p) => p.slug));
-const featured = products.slice(0, 4);
+/** The sliding "Ready to order" row right under the carousel: every ready box, with Add and Buy now. */
+const featured = products;
+/** The 3D scroll hero is hidden (owner's choice 16 Dec 2026: a carousel of box types instead). true brings it back. */
+const showHero = false;
 const words = site.name.toUpperCase().split(/\s+/);
 
 const plies = new Set(products.map((p) => p.ply));
+const inr = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Carousel: one big slide per box type (the Products menu), with the lowest box price where ready sizes exist. */
+const slideTone = ['peach', 'cream', 'brown', 'cream', 'peach', 'brown'];
+const slides = productMenu.flatMap((g) => g.items).map((it, i) => {
+  const ply = Number(/ply=(\d)/.exec(it.href)?.[1] || 0);
+  const ready = ply ? products.filter((p) => p.ply === ply) : [];
+  const low = ready.length ? Math.min(...ready.map((p) => fromPrice(p))) : 0;
+  return {
+    ...it,
+    tone: slideTone[i % slideTone.length],
+    kicker: ply ? `${ply} ply corrugated` : g_kicker(it.img),
+    price: low ? `From ${inr(low)} a box` : 'Any size, priced instantly',
+    stock: ready.length ? `${ready.length} ready size${ready.length === 1 ? '' : 's'} in packs` : 'Made to your size',
+    cta: ply ? `Shop ${it.label}` : it.img === 'custom' ? 'Price your size' : 'Design & price',
+  };
+});
+function g_kicker(img: string) {
+  return img === 'printed' ? 'Your logo, 1 to 4 colours' : img === 'diecut' ? 'Die-cut mailers' : 'Made to measure';
+}
 /** Shop filter when ready boxes of that ply exist, otherwise the box builder. */
 const plyHref = (n: number) => (plies.has(n as 3 | 5 | 7) ? `/shop/?ply=${n}` : '#configure');
 
@@ -58,6 +81,7 @@ const faqs = [
   description="Shop 3, 5 and 7 ply corrugated boxes in packs, or build any custom size and printing and see the price instantly. Strength (BS) shown, GST invoice, secure online payment."
   jsonLd={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }}
 >
+  {showHero && (
   <section class="hx" data-hx aria-labelledby="hx-title">
     <div class="hx__sticky">
       <div class="hx__grid"></div>
@@ -99,6 +123,54 @@ const faqs = [
       <div class="hx__bar"><div data-hx-bar></div></div>
     </div>
   </section>
+  )}
+
+  <!-- top of the page: big sliding banners, one per box type (owner's choice 16 Dec 2026, in place of the 3D hero) -->
+  <h1 class="visually-hidden">{site.name}: corrugated boxes, ready sizes and made to measure</h1>
+  <section class="hc" data-hc aria-roledescription="carousel" aria-label="Box types">
+    <div class="container hc__wrap">
+      <div class="hc__track" data-hc-track tabindex="-1">
+        {slides.map((sl, i) => (
+          <article class={`hc__slide hc__slide--${sl.tone}`} aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}: ${sl.label}`} data-hc-slide>
+            <div class="hc__text">
+              <small>{sl.kicker}</small>
+              <h2>{sl.label}</h2>
+              <p>{sl.note}. {sl.stock}.</p>
+              <b class="hc__price">{sl.price}</b>
+              <div class="hc__acts">
+                <a class="hc__btn" href={sl.href}>{sl.cta} <span aria-hidden="true">→</span></a>
+                <a class="hc__link" href="/shop/">All boxes</a>
+              </div>
+            </div>
+            <a class="hc__img" href={sl.href} tabindex="-1" aria-hidden="true">
+              <img src={boxImg(`${sl.img}-lg`)} alt="" width="1200" height="750" loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} decoding="async" />
+            </a>
+          </article>
+        ))}
+      </div>
+      <button class="hc__nav hc__nav--prev" type="button" data-hc-prev aria-label="Previous box type"><Fragment set:html={icon.arrow(20)} /></button>
+      <button class="hc__nav hc__nav--next" type="button" data-hc-next aria-label="Next box type"><Fragment set:html={icon.arrow(20)} /></button>
+      <div class="hc__dots" role="group" aria-label="Choose a box type">
+        {slides.map((sl, i) => <button type="button" data-hc-dot={i} aria-label={sl.label} aria-current={i === 0 ? 'true' : undefined}></button>)}
+      </div>
+    </div>
+  </section>
+
+  {featured.length > 0 && (
+    <section class="prow" data-featured data-built={JSON.stringify([...built])} aria-labelledby="prow-title">
+      <div class="container">
+        <div class="prow__head">
+          <div><div class="hx-k"><i></i>Ready to order</div><h2 class="prow__title" id="prow-title">Boxes in stock, <em>buy in packs</em></h2></div>
+          <div class="prow__ctrl">
+            <a href="/shop/">View all</a>
+            <button type="button" class="hc__nav hc__nav--prev" data-prow-prev aria-label="Scroll back"><Fragment set:html={icon.arrow(18)} /></button>
+            <button type="button" class="hc__nav hc__nav--next" data-prow-next aria-label="Scroll on"><Fragment set:html={icon.arrow(18)} /></button>
+          </div>
+        </div>
+        <div class="prow__track" data-tiles set:html={featured.map((p) => productTile(p, productHref(p, built), { buy: true })).join('')} />
+      </div>
+    </section>
+  )}
 
   <div class="hn">
   <section class="promos chap chap--l" data-chapter="promos" data-word="Honey" aria-label="Featured">
@@ -131,18 +203,6 @@ const faqs = [
       </div>
     </div>
   </section>
-
-  {featured.length > 0 && (
-    <section class="section chap chap--r chap--tint" data-chapter="ready" data-word="Built" data-featured data-built={JSON.stringify([...built])}>
-      <div class="container">
-        <div class="hs chap-move">
-          <div><div class="hx-k"><i></i>Ready to order</div><h2 class="hx-h">Boxes in stock, <em>in packs.</em></h2></div>
-          <a href="/shop/">View all boxes →</a>
-        </div>
-        <div class="tiles chap-item" data-tiles set:html={featured.map((p) => productTile(p, productHref(p, built))).join('')} />
-      </div>
-    </section>
-  )}
 
   <section class="section chap chap--l" data-chapter="configure" data-word="Custom" id="configure">
     <div class="container">
