@@ -14,11 +14,12 @@ clone() { # url dir ref
   git clone --depth 1 ${ref:+--branch "$ref"} "$url" "$dir"
 }
 # Netlify no longer lets a build create folders beside the repo (/opt/build/rajesh-hub: "Permission denied", Dec 2026),
-# so on Netlify the hub goes to $HUB (default /tmp/rajesh-hub) and the file: dependencies are pointed there for this
-# build only. Locally (../rajesh-hub exists) nothing changes.
+# so on Netlify the hub goes inside the repo, .hub/rajesh-hub (git-ignored; not under /tmp: Astro then mistakes the
+# /tmp/... path for a page address), and the file: dependencies are pointed there for this build only.
+# Locally (../rajesh-hub) nothing changes.
 HUB="${HUB:-}"
 if [ -z "$HUB" ]; then
-  if [ -n "${NETLIFY:-}" ]; then HUB=/tmp/rajesh-hub; else HUB=../rajesh-hub; fi
+  if [ -n "${NETLIFY:-}" ]; then HUB=.hub/rajesh-hub; else HUB=../rajesh-hub; fi
 fi
 clone https://github.com/yuvarajeshsp-cloud/rajesh-hub.git "$HUB" "${HUB_REF:-}"
 if [ "$HUB" != "../rajesh-hub" ]; then
