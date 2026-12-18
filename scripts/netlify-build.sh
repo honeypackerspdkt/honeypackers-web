@@ -13,7 +13,24 @@ clone() { # url dir ref
   if [ -n "${GITHUB_TOKEN:-}" ]; then url="${url/https:\/\//https://x-access-token:${GITHUB_TOKEN}@}"; fi
   git clone --depth 1 ${ref:+--branch "$ref"} "$url" "$dir"
 }
-clone https://github.com/yuvarajeshsp-cloud/rajesh-hub.git ../rajesh-hub "${HUB_REF:-}"
+# Netlify no longer lets a build create folders beside the repo (/opt/build/rajesh-hub: "Permission denied", Dec 2026),
+# so on Netlify the hub goes to $HUB (default /tmp/rajesh-hub) and the file: dependencies are pointed there for this
+# build only. Locally (../rajesh-hub exists) nothing changes.
+HUB="${HUB:-}"
+if [ -z "$HUB" ]; then
+  if [ -n "${NETLIFY:-}" ]; then HUB=/tmp/rajesh-hub; else HUB=../rajesh-hub; fi
+fi
+clone https://github.com/yuvarajeshsp-cloud/rajesh-hub.git "$HUB" "${HUB_REF:-}"
+if [ "$HUB" != "../rajesh-hub" ]; then
+  # npm wants relative paths in its lock files: from the repo (and from admin/) to the hub
+  rel="$(node -e 'console.log(require("path").relative(process.argv[1], process.argv[2]))' "$PWD" "$HUB")"
+  rel_admin="$(node -e 'console.log(require("path").relative(process.argv[1], process.argv[2]))' "$PWD/admin" "$HUB")"
+  sed -i.bak -e "s#\"\.\./rajesh-hub/#\"${rel}/#g" -e "s#file:\.\./rajesh-hub/#file:${rel}/#g" package.json package-lock.json
+  sed -i.bak -e "s#\"\.\./\.\./rajesh-hub/#\"${rel_admin}/#g" -e "s#file:\.\./\.\./rajesh-hub/#file:${rel_admin}/#g" admin/package.json admin/package-lock.json
+  rm -f package.json.bak package-lock.json.bak admin/package.json.bak admin/package-lock.json.bak
+  echo "hub: $HUB (file: dependencies pointed there for this build: $rel, admin $rel_admin)"
+fi
+export HUB
 
 npm ci || npm install
 npm test

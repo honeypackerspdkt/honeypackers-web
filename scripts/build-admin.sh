@@ -19,7 +19,8 @@ export VITE_SUPABASE_ANON_KEY="${VITE_SUPABASE_ANON_KEY:-${PUBLIC_SUPABASE_ANON_
 export VITE_SHOP_URL="${VITE_SHOP_URL:-${URL:-https://honeypackers.in}}"
 
 # The admin's UI comes from the hub (@rajesh-hub/ui), which needs its own packages installed.
-if [ ! -d ../rajesh-hub/node_modules ]; then (cd ../rajesh-hub && (npm ci || npm install)); fi
+HUB="${HUB:-../rajesh-hub}" # netlify-build.sh may put the hub elsewhere (see there)
+if [ ! -d "$HUB/node_modules" ]; then (cd "$HUB" && (npm ci || npm install)); fi
 if [ ! -d admin/node_modules ]; then (cd admin && (npm ci || npm install)); fi
 (cd admin && npm run build)
 
