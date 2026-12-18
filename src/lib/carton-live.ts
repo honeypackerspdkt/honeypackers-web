@@ -1,4 +1,5 @@
 import type { BoxSide, Dims, View } from '@honeypackers/box-core/box3d';
+import { CARTON_LOGO } from './carton-logo';
 
 /**
  * The live 3D carton behind a draggable box picture (product page, custom box). three.js loads in the background;
@@ -14,6 +15,7 @@ export function liveCarton(svg: SVGSVGElement, redraw: () => void): LiveHandle {
   const h: LiveHandle = { on: false, set: () => {} };
   import('./carton3d')
     .then((m) => {
+      m.setCartonLogo(CARTON_LOGO);
       const live = m.mountLive(svg);
       if (!live) return;
       h.set = live.set;

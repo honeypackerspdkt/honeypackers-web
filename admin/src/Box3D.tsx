@@ -84,6 +84,8 @@ export function Box3D({
     import("./lib/carton3d")
       .then((m) => {
         if (gone || !svgRef.current) return;
+        // Honey Packers' logo printed on the carton (public/carton-logo.webp)
+        m.setCartonLogo(`${import.meta.env.BASE_URL}carton-logo.webp`);
         const l = m.mountLive(svgRef.current);
         if (!l) return setGl("off");
         live.current = l;

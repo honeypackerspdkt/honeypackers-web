@@ -1,9 +1,11 @@
 import { Group, PerspectiveCamera, Scene } from 'three';
-import { buildCarton, canvasTexture, lightScene, makeRenderer, palette, printLayer, rnd, shadowFloor, webglOk } from '../lib/carton3d';
+import { buildCarton, canvasTexture, cartonLogo, lightScene, logoArt, makeRenderer, palette, printLayer, setCartonLogo, shadowFloor, webglOk } from '../lib/carton3d';
+import { CARTON_LOGO } from '../lib/carton-logo';
 
 /**
  * The home page carton (hero, and the copy that follows you down the page) as a real 3D object, using the site's
- * shared carton (lib/carton3d.ts) with the Honey Packers print. Owner's choice for a more realistic box (11 Nov 2026).
+ * shared carton (lib/carton3d.ts) with the Honey Packers logo printed on the front and back (handling marks on the short
+ * sides in the hero). Owner's choice for a more realistic box (11 Nov 2026).
  * The CSS carton (.cbox) stays in the page: home.ts keeps animating its custom properties (--ry --rx --rz --zoom --lid)
  * and this scene copies them every frame, so the scroll story is unchanged. The CSS carton is hidden once the
  * 3D one has drawn; without WebGL nothing changes.
@@ -11,6 +13,8 @@ import { buildCarton, canvasTexture, lightScene, makeRenderer, palette, printLay
 export async function mountHero3d(stage: HTMLElement, cssBox: HTMLElement, opts: { print?: boolean } = {}): Promise<void> {
   if (!webglOk()) return;
   await document.fonts?.ready;
+  setCartonLogo(CARTON_LOGO);
+  const logo = await cartonLogo();
 
   const print = opts.print ?? true;
   // size: the CSS carton's --bw / --bh / --bd (the box calculator changes them inline as you type)
@@ -24,31 +28,6 @@ export async function mountHero3d(stage: HTMLElement, cssBox: HTMLElement, opts:
   const p = palette();
   const PX = 3; // print pixels per unit
 
-  // ───── print: brand on the front, handling marks on the short sides ─────
-  type Ctx = CanvasRenderingContext2D & { letterSpacing?: string };
-  const frontPrint = (W: number, H: number) => printLayer(W * PX, H * PX, (c0) => {
-    const c = c0 as Ctx;
-    const s = W * PX;
-    c.fillStyle = p.ink;
-    c.font = `800 ${s * 0.14}px ${p.font}`;
-    c.textBaseline = 'top';
-    const x = s * 0.13, y = H * PX * 0.22;
-    const lh = s * 0.14 * 0.95;
-    c.letterSpacing = `${-s * 0.007}px`;
-    c.fillText('HONEY', x, y);
-    c.fillText('PACKERS', x, y + lh);
-    c.font = `700 ${s * 0.028}px ${p.font}`;
-    c.letterSpacing = `${s * 0.005}px`;
-    c.fillText('PRECISION IN EVERY FOLD', x, y + lh * 2 + s * 0.03);
-    // barcode
-    const bx = s * 0.71, by = H * PX * 0.8, bw = s * 0.22, bh = H * PX * 0.11;
-    const r = rnd(7);
-    for (let i = 0; i < bw; ) {
-      const lw = (1 + Math.floor(r() * 3)) * PX;
-      c.fillRect(bx + i, by, lw * 0.8, bh);
-      i += lw + (1 + Math.floor(r() * 3)) * PX;
-    }
-  }, 21);
   const sidePrint = (D: number, H: number, seed: number) =>
     printLayer(D * PX, H * PX, (c) => {
       const s = H * PX;
@@ -71,7 +50,10 @@ export async function mountHero3d(stage: HTMLElement, cssBox: HTMLElement, opts:
     }
     H = h;
     carton = buildCarton(W, H, D, { tape: true });
-    if (print) carton.setArt({ front: canvasTexture(frontPrint(W, H)), right: canvasTexture(sidePrint(D, H, 22)), left: canvasTexture(sidePrint(D, H, 23)) });
+    carton.setArt({
+      ...(logo ? logoArt(logo, W, H) : {}),
+      ...(print ? { right: canvasTexture(sidePrint(D, H, 22)), left: canvasTexture(sidePrint(D, H, 23)) } : {}),
+    });
     root.add(carton.group);
     floor.position.y = -H * 0.78;
   };

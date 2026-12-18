@@ -35,6 +35,9 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
 - 3D carton (owner's choice 11 Nov 2026: the same realistic box everywhere): `lib/carton3d.ts` (three.js, pinned 0.186.1) builds a
   regular slotted carton (side flaps fold in first, long flaps meet in the middle, tape along the join and down the short sides,
   clean kraft board drawn on canvases, prints / customer artwork as pictures on the sides via box-core `SIDE_CORNERS`).
+  Company logo (owner's choice 18 Dec 2026): `setCartonLogo(url)` prints it (white ground keyed out, ink on kraft) on the front and back of
+  every carton that has no buyer artwork; the site sets `lib/carton-logo.ts` (`/honey-packers-logo-precision.webp`), the admin
+  `admin/public/carton-logo.webp`; BoxBook sets none (separate product).
   Its camera matches box-core `project()` (radius 96 in the 360 × 290 picture, distance 6), so the SVG size lines line up.
   Used by: `scripts/hero-3d.ts` (hero + the box following down the home page, Honey Packers print, opens on scroll; also the home
   box calculator preview `.bb__stage`, plain, rebuilt when its --bw/--bh/--bd change);

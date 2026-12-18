@@ -238,6 +238,13 @@ h3 { letter-spacing: -0.02em; }
 .search input { border: 0; background: transparent; font: inherit; color: var(--ink); min-height: 42px; width: 100%; outline: none; }
 .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--lavender); }
 .search--bar { flex: 1; max-width: 420px; }
+/* search in the middle of the header (owner's choice 18 Dec 2026): logo left, search centred, account + cart right */
+@media (min-width: 761px) {
+  .shop-header__bar { display: grid; grid-template-columns: 1fr minmax(0, 520px) 1fr; }
+  .shop-header__bar > .brand { justify-self: start; }
+  .shop-header__bar > .search--bar { justify-self: stretch; max-width: none; }
+  .shop-header__bar > .shop-header__icons { justify-self: end; margin-left: 0; }
+}
 .shop-nav { display: flex; gap: 2px; }
 .shop-nav a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 8px 12px; border-radius: 999px; white-space: nowrap; }
 .shop-nav a:hover, .shop-nav a[aria-current='page'] { background: var(--lavender); color: var(--ink); }
@@ -250,7 +257,11 @@ h3 { letter-spacing: -0.02em; }
   .shop-nav { display: none; }
 }
 @media (max-width: 760px) {
-  .search--bar { display: none; }
+  /* phones: the search gets its own full-width row under the logo */
+  .shop-header__bar { flex-wrap: wrap; row-gap: 0; }
+  .search--bar { order: 10; flex: 1 0 100%; max-width: none; margin: 0 0 10px; }
+  .search--bar input { min-height: 40px; }
+  .search--menu { display: none; }
   .menu { display: block; position: relative; }
   .menu > summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
   .menu > summary::-webkit-details-marker { display: none; }
@@ -258,7 +269,6 @@ h3 { letter-spacing: -0.02em; }
   .menu__panel { display: none; position: absolute; left: 0; top: 54px; width: min(86vw, 320px); padding: 10px; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lift); }
   .menu__panel a { color: var(--ink); text-decoration: none; font-weight: 600; padding: 12px 14px; border-radius: 10px; }
   .menu__panel a:hover, .menu__panel a[aria-current='page'] { background: var(--lavender); }
-  .search--menu { margin-bottom: 6px; }
   .brand { font-size: 1.1rem; }
   .brand img { height: 38px; }
 }

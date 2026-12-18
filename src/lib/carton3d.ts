@@ -498,6 +498,70 @@ export function shadowFloor(y: number, size: number, opacity = 0.1): Mesh {
   return floor;
 }
 
+/* ───────── the company logo, printed on every carton ───────── */
+
+let logoUrl: string | null = null;
+let logoLoad: Promise<HTMLCanvasElement | null> | null = null;
+
+/**
+ * The picture printed on the front and back of every carton (a logo on a white or transparent ground), or null for
+ * plain boxes. Set once by the host app before it draws cartons; a box that shows a buyer's own print has no logo.
+ */
+export function setCartonLogo(url: string | null) {
+  if (url === logoUrl) return;
+  logoUrl = url;
+  logoLoad = null;
+}
+
+/** The logo with its white ground taken out (so the kraft shows through, like ink on board), or null. */
+export function cartonLogo(): Promise<HTMLCanvasElement | null> {
+  if (logoLoad) return logoLoad;
+  const url = logoUrl;
+  logoLoad = !url
+    ? Promise.resolve(null)
+    : new Promise((done) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onerror = () => done(null);
+        img.onload = () => {
+          const cv = document.createElement('canvas');
+          cv.width = img.naturalWidth;
+          cv.height = img.naturalHeight;
+          const c = cv.getContext('2d', { willReadFrequently: true });
+          if (!c || !cv.width) return done(null);
+          c.drawImage(img, 0, 0);
+          const px = c.getImageData(0, 0, cv.width, cv.height);
+          const d = px.data;
+          for (let i = 0; i < d.length; i += 4) {
+            // un-blend from white: white goes clear, soft edges keep their true colour
+            const a = Math.min(d[i + 3] / 255, (255 - Math.min(d[i], d[i + 1], d[i + 2])) / 255);
+            if (a <= 0.02) {
+              d[i + 3] = 0;
+              continue;
+            }
+            for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, (d[i + k] - 255 * (1 - a)) / a));
+            d[i + 3] = Math.round(a * 255);
+          }
+          c.putImageData(px, 0, 0);
+          done(cv);
+        };
+        img.src = url;
+      });
+  return logoLoad;
+}
+
+/** Logo prints for the front and back of a carton `L` long, `H` high: centred, about 60 % of the side's width. */
+export function logoArt(logo: HTMLCanvasElement, L: number, H: number): Partial<Record<BoxSide, Texture>> {
+  const w = 1024;
+  const h = Math.max(8, Math.round((w * H) / L));
+  const ar = logo.width / logo.height;
+  const lw = Math.min(w * 0.62, h * 0.6 * ar);
+  const lh = lw / ar;
+  const side = (seed: number) =>
+    canvasTexture(printLayer(w, h, (c) => c.drawImage(logo, (w - lw) / 2, (h - lh) / 2, lw, lh), seed, 0.92));
+  return { front: side(41), back: side(42) };
+}
+
 /* ───────── a carton in the site's 360 × 290 box picture (same camera as box-core's project()) ───────── */
 
 const VB_W = 360;
@@ -522,6 +586,30 @@ class CartonStage {
     this.scene.add(this.floor, this.root);
   }
 
+  logo: HTMLCanvasElement | null | undefined;
+  logoKey = '';
+  logoTex: Partial<Record<BoxSide, Texture>> = {};
+  /** Called once the logo has loaded, to draw again. */
+  onLogo: (() => void) | null = null;
+
+  logoFor(d: Dims): Partial<Record<BoxSide, Texture>> {
+    if (this.logo === undefined) {
+      this.logo = null;
+      void cartonLogo().then((l) => {
+        this.logo = l;
+        if (l) this.onLogo?.();
+      });
+    }
+    if (!this.logo) return {};
+    const key = `${d.length}x${d.height}`;
+    if (key !== this.logoKey) {
+      for (const t of Object.values(this.logoTex)) t?.dispose();
+      this.logoKey = key;
+      this.logoTex = logoArt(this.logo, d.length, d.height);
+    }
+    return this.logoTex;
+  }
+
   show(d: Dims, view: View, art: Partial<Record<BoxSide, Texture>> = {}) {
     const key = `${d.length}x${d.width}x${d.height}`;
     if (key !== this.dimsKey || !this.carton) {
@@ -534,6 +622,8 @@ class CartonStage {
       this.root.add(this.carton.group);
       this.root.scale.setScalar(2 / (Math.hypot(d.length, d.width, d.height) || 1));
     }
+    // the company logo on every box, unless it carries the buyer's own print
+    if (!Object.values(art).some(Boolean)) art = this.logoFor(d);
     this.carton.setArt(art);
     // box-core: yaw about the vertical axis, then pitch (positive looks down on the top)
     this.root.rotation.set(view.pitch, view.yaw, 0, 'XYZ');
@@ -585,8 +675,9 @@ export function snapshot(d: Dims, view: View, opts: { print?: string } = {}): Pr
   let p = snaps.get(key);
   if (p) return p;
   p = queue.then(
-    () =>
-      new Promise<string | null>((done) => {
+    async () => {
+      const logo = await cartonLogo();
+      return new Promise<string | null>((done) => {
         if (snapStage === undefined) {
           if (!webglOk()) snapStage = null;
           else {
@@ -597,9 +688,11 @@ export function snapshot(d: Dims, view: View, opts: { print?: string } = {}): Pr
           }
         }
         if (!snapStage) return done(null);
+        snapStage.logo = logo;
         snapStage.show(d, view, opts.print ? { front: samplePrint(d, opts.print) } : {});
         snapStage.renderer.domElement.toBlob((b) => done(b ? URL.createObjectURL(b) : null), 'image/webp', 0.92);
-      }),
+      });
+    },
   );
   queue = p.catch(() => null);
   snaps.set(key, p);
@@ -627,6 +720,7 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
   svg.style.zIndex = '1';
   const stage = new CartonStage(canvas);
   stage.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  stage.onLogo = () => draw();
 
   const loader = new TextureLoader();
   const textures = new Map<string, Texture>();
@@ -686,6 +780,8 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
       ro.disconnect();
       last = null;
       for (const t of textures.values()) t.dispose();
+      for (const t of Object.values(stage.logoTex)) t?.dispose();
+      stage.onLogo = null;
       stage.carton?.dispose();
       stage.renderer.dispose();
       stage.renderer.forceContextLoss();
