@@ -1,11 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import EnquiryForm from '../components/EnquiryForm.astro';
 import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
 import { productHref } from '../lib/catalog';
-import { boxImg, productMenu, site, waHref } from '../site';
+import { boxImg, DIECUT_HREF, PRINTED_HREF, productMenu, site, waHref } from '../site';
 import { fromPrice } from '../lib/catalog';
 import { icon } from '../lib/icons';
 import '../styles/home.css';
@@ -32,29 +31,29 @@ const slides = productMenu.flatMap((g) => g.items).map((it, i) => {
     kicker: ply ? `${ply} ply corrugated` : g_kicker(it.img),
     price: low ? `From ${inr(low)} a box` : 'Any size, priced instantly',
     stock: ready.length ? `${ready.length} ready size${ready.length === 1 ? '' : 's'} in packs` : 'Made to your size',
-    cta: ply ? `Shop ${it.label}` : it.img === 'custom' ? 'Price your size' : 'Design & price',
+    cta: ply ? `Shop ${it.label}` : it.img === 'custom' ? 'Price your size' : it.img === 'diecut' ? 'Ask for a price' : 'Design & price',
   };
 });
 function g_kicker(img: string) {
   return img === 'printed' ? 'Your logo, 1 to 4 colours' : img === 'diecut' ? 'Die-cut mailers' : 'Made to measure';
 }
-/** Shop filter when ready boxes of that ply exist, otherwise the box builder. */
-const plyHref = (n: number) => (plies.has(n as 3 | 5 | 7) ? `/shop/?ply=${n}` : '#configure');
+/** Shop filter when ready boxes of that ply exist, otherwise the custom-size price page. */
+const plyHref = (n: number) => (plies.has(n as 3 | 5 | 7) ? `/shop/?ply=${n}` : '/custom-box/');
 
 /** `img`: photo in public/images/boxes (see productMenu in site.ts). */
 type Link = { href: string; preset?: boolean; style?: string; print?: string; img: string };
 const promos: (Link & { tone: string; kicker: string; title: string; cta: string })[] = [
   { tone: 'orange', kicker: 'Ready sizes', title: 'Corrugated boxes in ready packs', cta: 'Shop boxes', href: '/shop/', img: 'custom' },
-  { tone: 'cream', kicker: '1 colour or multicolour', title: 'Custom printed boxes, priced instantly', cta: 'Start customising', href: '#configure', preset: true, print: '1', img: 'printed' },
-  { tone: 'brown', kicker: 'Built for heavy loads', title: 'Export boxes in 5 and 7 ply', cta: 'Get a quote', href: '#quote', img: '7ply' },
+  { tone: 'cream', kicker: '1 colour or multicolour', title: 'Custom printed boxes, priced instantly', cta: 'Start customising', href: PRINTED_HREF, img: 'printed' },
+  { tone: 'brown', kicker: 'Built for heavy loads', title: 'Export boxes in 5 and 7 ply', cta: 'Get a quote', href: '/contact/', img: '7ply' },
 ];
 
 const cats: (Link & { name: string; note: string })[] = [
   { name: '3 ply boxes', note: 'Light goods and e-commerce parcels', href: plyHref(3), img: '3ply' },
   { name: '5 ply boxes', note: 'Heavier goods and warehouse stacking', href: plyHref(5), img: '5ply' },
   { name: '7 ply & export', note: 'Very heavy and export loads', href: plyHref(7), img: '7ply' },
-  { name: 'Die-cut mailers', note: 'Neat mailer boxes for products you ship', href: '#configure', preset: true, style: 'diecut', img: 'diecut' },
-  { name: 'Printed boxes', note: 'Your brand on the box', href: '#configure', preset: true, print: '1', img: 'printed' },
+  { name: 'Die-cut mailers', note: 'Neat mailer boxes for products you ship', href: DIECUT_HREF, img: 'diecut' },
+  { name: 'Printed boxes', note: 'Your brand on the box', href: PRINTED_HREF, img: 'printed' },
   { name: 'Custom size', note: 'Any inside size, priced instantly', href: '/custom-box/', img: 'custom' },
 ];
 
@@ -68,11 +67,11 @@ const badges = [
 ];
 
 const faqs = [
-  { q: 'What is the minimum order?', a: 'The box builder shows the minimum quantity for online prices. For smaller quantities, send an enquiry and we will tell you what we can do.' },
+  { q: 'What is the minimum order?', a: 'The custom size price page shows the minimum quantity for online prices. For smaller quantities, send an enquiry and we will tell you what we can do.' },
   { q: 'Which size should I give you?', a: 'Give the inside size in millimetres: length and width of the opening, then the height. Allow a few mm around your product for packing.' },
   { q: 'How do I choose 3, 5 or 7 ply?', a: 'Light goods up to a few kg usually travel well in 3 ply. Heavier goods, stacking in warehouses or long transport need 5 ply. Very heavy or export loads need 7 ply. The price page shows the bursting strength (BS) of every option.' },
   { q: 'Is GST included?', a: 'Prices are shown before GST. Corrugated boxes carry 5% GST (HSN 4819), added on the invoice. Give your GSTIN and you can claim input tax credit.' },
-  { q: 'Can you print our logo?', a: 'Yes, up to 4 colours. Choose the number of colours in the box builder; the plate cost is already included in the price.' },
+  { q: 'Can you print our logo?', a: 'Yes, up to 4 colours. Choose the number of colours on the custom size price page; the plate cost is already included in the price.' },
 ];
 ---
 
@@ -103,7 +102,7 @@ const faqs = [
           <p>Corrugated cartons that do more than protect. Ready sizes in packs, or any size made to measure and priced in seconds.</p>
           <div class="hx__acts">
             <a class="hx-btn" href="/shop/">Shop boxes <b aria-hidden="true">↗</b></a>
-            <a class="hx-link" href="#configure">Build your box ↗</a>
+            <a class="hx-link" href="/custom-box/">Price your size ↗</a>
           </div>
         </article>
         <article class="hx__slide" data-slide>
@@ -111,8 +110,8 @@ const faqs = [
           <h2 class="hx-h">Make the<br />arrival <em>matter.</em></h2>
           <p>From clean kraft to boxes printed with your logo. Let your box make an impression long before it is opened.</p>
           <div class="hx__acts">
-            <a class="hx-btn" href="#configure">Price your box <b aria-hidden="true">↗</b></a>
-            <a class="hx-link" href="#quote">Request a quote ↗</a>
+            <a class="hx-btn" href="/custom-box/">Price your box <b aria-hidden="true">↗</b></a>
+            <a class="hx-link" href="/contact/">Request a quote ↗</a>
           </div>
         </article>
       </div>
@@ -204,83 +203,6 @@ const faqs = [
     </div>
   </section>
 
-  <section class="section chap chap--l" data-chapter="configure" data-word="Custom" id="configure">
-    <div class="container">
-      <div class="hs chap-move">
-        <div><div class="hx-k"><i></i>3D box builder</div><h2 class="hx-h">Design your box.<br /><em>See the price.</em></h2></div>
-        <ul class="bb-list">
-          {checklist.map((t) => <li><Fragment set:html={icon.check(18)} />{t}</li>)}
-        </ul>
-      </div>
-      <div class="bb chap-item" data-bb>
-        <form class="bb__form" data-bb-form onsubmit="return false">
-          <div class="bb__head"><span>Custom box builder</span><span data-bb-status>Loading prices…</span></div>
-          <div class="bb__q">
-            <label for="bb-style"><span><span class="bb__n">01</span>Box style</span></label>
-            <select class="input" id="bb-style" name="style">
-              <option value="rsc">Regular slotted carton (RSC)</option>
-              <option value="diecut">Die-cut mailer box</option>
-              <option value="other">Other / not sure</option>
-            </select>
-          </div>
-          <div class="bb__q">
-            <div class="bb__lab"><span><span class="bb__n">02</span>Inside size (L × W × H)</span>
-              <span class="bb__unit" role="group" aria-label="Unit"><button type="button" data-unit="mm" aria-pressed="true">mm</button><button type="button" data-unit="in" aria-pressed="false">inch</button></span>
-            </div>
-            <div class="bb__dims">
-              <label><small>Length</small><input name="l" inputmode="decimal" value="300" aria-label="Length" /></label><span class="bb__x">×</span>
-              <label><small>Width</small><input name="w" inputmode="decimal" value="200" aria-label="Width" /></label><span class="bb__x">×</span>
-              <label><small>Height</small><input name="h" inputmode="decimal" value="150" aria-label="Height" /></label>
-            </div>
-            <p class="bb__help">Inside size of the box. Allow a few mm around your product.</p>
-          </div>
-          <div class="bb__q">
-            <div class="bb__lab"><span><span class="bb__n">03</span>Board strength</span></div>
-            <div class="bb__chips" role="group" aria-label="Ply">
-              <button type="button" data-ply="3" aria-pressed="false">3 PLY</button>
-              <button type="button" data-ply="5" aria-pressed="true">5 PLY</button>
-              <button type="button" data-ply="7" aria-pressed="false">7 PLY</button>
-            </div>
-            <select class="input" name="grade" aria-label="Board grade" data-bb-grade></select>
-          </div>
-          <div class="bb__q">
-            <label for="bb-print"><span><span class="bb__n">04</span>Printing</span></label>
-            <select class="input" id="bb-print" name="colours" data-bb-print>
-              <option value="0">Plain, no printing</option>
-            </select>
-          </div>
-          <div class="bb__q">
-            <label for="bb-qty"><span><span class="bb__n">05</span>Quantity (boxes)</span></label>
-            <div class="bb__qty"><button type="button" data-qty="-1" aria-label="100 fewer">−</button><input id="bb-qty" name="qty" inputmode="numeric" value="500" /><button type="button" data-qty="1" aria-label="100 more">+</button></div>
-          </div>
-        </form>
-        <div class="bb__view">
-          <figure class="bb__stage" aria-hidden="true" style="margin:0">
-            <div class="cbox" data-bb-box>
-              <div class="f-back"></div><div class="f-bottom"></div><div class="f-left"></div><div class="f-right"></div>
-              <div class="f-front"><span class="mark">{words.map((w, i) => <>{i > 0 && <br />}{w}</>)}</span><span class="code"></span></div>
-              <div class="f-top"><div class="flap flap--a"></div><div class="flap flap--b"></div></div>
-            </div>
-            <figcaption>LIVE PREVIEW</figcaption>
-          </figure>
-          <div class="bb__sum">
-            <div><span>Size</span><strong data-bb-dim>300 × 200 × 150 mm</strong></div>
-            <div><span>Board</span><strong data-bb-board>5 ply</strong></div>
-            <div><span>Quantity</span><strong data-bb-qty>500 boxes</strong></div>
-          </div>
-          <div aria-live="polite">
-            <div class="bb__price"><strong data-bb-price>…</strong><span data-bb-per></span></div>
-            <p class="small muted" data-bb-note style="margin:6px 0 0"></p>
-          </div>
-          <div class="bb__acts">
-            <a class="btn btn--primary" href="/custom-box/" data-bb-order>Order &amp; pay online</a>
-            <a class="btn btn--ghost" href="#quote" data-bb-quote>Request a quote</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section class="section chap chap--r chap--tint" data-chapter="service" data-word="Delivery" aria-label="Why order from us">
     <div class="container">
       <div class="badges chap-item">
@@ -288,21 +210,6 @@ const faqs = [
           <div class="badge2"><span><Fragment set:html={b.icon} /></span><strong>{b.t}</strong><small>{b.s}</small></div>
         ))}
       </div>
-    </div>
-  </section>
-
-  <section class="section hq chap chap--l" data-chapter="quote" data-word="Let us build" id="quote">
-    <div class="container hq__in">
-      <div class="chap-move">
-        <div class="hx-k"><i></i>Let’s get started</div>
-        <h2 class="hx-h">Good things come in <em>great boxes.</em></h2>
-        <p>Have a box in mind, a bulk order or printing? Send us your requirements and we’ll get back to you with a quote.</p>
-        <div class="hq__ways">
-          {site.whatsapp && <a class="hx-btn" href={waHref(site.whatsapp, `Hi ${site.name}, I'd like a quote for boxes.`)} data-wa="home-quote">WhatsApp us <b aria-hidden="true">↗</b></a>}
-          {site.phone && <a class="hx-link" href={`tel:${site.phone.replace(/[^\d+]/g, '')}`}>Call {site.phone}</a>}
-        </div>
-      </div>
-      <div class="chap-item"><EnquiryForm subject="Quote from the home page box builder" /></div>
     </div>
   </section>
 

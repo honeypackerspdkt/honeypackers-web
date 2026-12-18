@@ -10,8 +10,9 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
 - Home (`index`): light hero in the logo's colours where a CSS 3D carton turns and opens on scroll (`scripts/home.ts`,
   `styles/home.css`, colours from `--stage*` / `--orange*` / `--carton*` tokens in `brand.css`), then a catalogue laid out like a
   packaging store (owner's reference: upack.in, layout only): 3 promo banners, 6 packaging-category tiles (drawn boxes, link to
-  `/shop/?ply=n` or the builder), ready-to-order tiles, box builder (`lib/box-builder.ts`: real price via box-core `priceCustomBox`,
-  order link to `/custom-box/`, enquiry text; `/?box=diecut|printed#configure` presets it), service badges, quote band (`EnquiryForm`), FAQ.
+  `/shop/?ply=n` or the builder), ready-to-order tiles, service badges, FAQ. (The 3D box builder and the "Let's get started" quote band were removed from the home page,
+  owner's choice 18 Dec 2026; `lib/box-builder.ts` and home.ts `builder()` stay unused. Printed boxes link to `/custom-box/?p=one`,
+  die-cut mailers to the enquiry form pre-filled: `PRINTED_HREF` / `DIECUT_HREF` in site.ts.)
   Header menu bar on every page (owner's choice 16 Dec 2026, `nav` + `productMenu` in `site.ts`): Home · Products ▾ (dropdown: By
   strength 3 / 5 / 7 ply, By type die-cut mailer / printed / custom size, each with a photo, + View all boxes) · Custom size ·
   Bulk & enquiries ("Enquiries" on phones). Photos in `public/images/boxes/box-<name>.webp` (800×500) and `-thumb.webp` (192×120):
