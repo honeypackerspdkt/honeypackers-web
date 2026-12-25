@@ -1,3 +1,4 @@
+import { suggestEmail } from '@honeypackers/box-core/email-typo';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, CloudOff, Cloud as CloudIcon, LogOut, RefreshCw, Smartphone, Users } from 'lucide-react';
 import { useStore } from '../store';
@@ -76,6 +77,7 @@ export function SignIn({ run, busy }: { run: Run; busy: boolean }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [meant, setMeant] = useState(''); // "gamil.com": the address they probably meant
   const digits = mobile.replace(/\D/g, '');
   const ok = by === 'mobile' ? /^[6-9]\d{9}$/.test(digits) : /^\S+@\S+\.\S+$/.test(email.trim());
   const send = () =>
@@ -84,11 +86,17 @@ export function SignIn({ run, busy }: { run: Run; busy: boolean }) {
       else await cloud.sendCode(email);
       setSent(true);
     }, by === 'mobile' ? 'Code sent on WhatsApp' : 'E-mail sent: open the link in it, or type the code');
+  // Ask once about a misspelt address; pressing Send code again uses it as typed.
+  const askOrSend = () => {
+    const m = by === 'email' && !meant ? suggestEmail(email) : '';
+    setMeant(m);
+    if (!m) send();
+  };
   const verify = () => run(() => (by === 'mobile' ? cloud.verifyPhoneCode(digits, code) : cloud.verifyCode(email, code)));
   return (
     <Section title="Sign in">
       <div className="card space-y-4 p-4">
-        {!sent && <Segmented<'mobile' | 'email'> value={by} onChange={(v) => (setBy(v), setCode(''))} options={[{ value: 'mobile', label: 'WhatsApp' }, { value: 'email', label: 'E-mail' }]} />}
+        {!sent && <Segmented<'mobile' | 'email'> value={by} onChange={(v) => (setBy(v), setCode(''), setMeant(''))} options={[{ value: 'mobile', label: 'WhatsApp' }, { value: 'email', label: 'E-mail' }]} />}
         <p className="text-[14px] text-muted-foreground">{by === 'mobile' ? "We'll send a 6-digit code on WhatsApp." : "We'll e-mail you a sign-in link (or a 6-digit code). Open the link on this device."} No password needed.</p>
         {by === 'mobile' ? (
           <Field label="Mobile number (on WhatsApp)">
@@ -99,11 +107,20 @@ export function SignIn({ run, busy }: { run: Run; busy: boolean }) {
           </Field>
         ) : (
           <Field label="E-mail">
-            <input className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={sent} />
+            <input className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => (setEmail(e.target.value), setMeant(''))} disabled={sent} />
           </Field>
         )}
+        {meant && !sent && (
+          <p className="rounded-xl bg-warn/10 p-3 text-[13.5px]" role="status">
+            Did you mean{' '}
+            <button type="button" className="break-all font-semibold text-primary underline" onClick={() => (setEmail(meant), setMeant(''))}>
+              {meant}
+            </button>
+            ? If your address is right, press Send code again.
+          </p>
+        )}
         {!sent ? (
-          <button className="btn-primary w-full" disabled={!ok || busy} onClick={send}>
+          <button className="btn-primary w-full" disabled={!ok || busy} onClick={askOrSend}>
             Send code
           </button>
         ) : (

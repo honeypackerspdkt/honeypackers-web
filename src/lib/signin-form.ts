@@ -1,3 +1,4 @@
+import { suggestEmail } from '@honeypackers/box-core/email-typo';
 import { mobile10 } from './account';
 import type { SignInTarget } from './account-api';
 
@@ -14,18 +15,42 @@ export function bindSignInForm(form: HTMLFormElement) {
     form.querySelectorAll<HTMLElement>('[data-via-field]').forEach((el) => (el.hidden = el.dataset.viaField !== v));
     const note = form.querySelector<HTMLElement>('[data-via-note]');
     if (note) note.textContent = NOTE[v];
+    hint();
   };
+  // "gamil.com": offer the right address, and let the same address through on the second press
+  const emailInput = form.querySelector<HTMLInputElement>('[name=signin_email]')!;
+  const hintBox = form.querySelector<HTMLElement>('[data-email-hint]')!;
+  const fix = form.querySelector<HTMLButtonElement>('[data-email-fix]')!;
+  let warned = '';
+  const hint = (meant = '') => {
+    fix.textContent = meant;
+    hintBox.hidden = !meant;
+  };
+  emailInput.addEventListener('input', () => hint());
+  fix.addEventListener('click', () => {
+    emailInput.value = fix.textContent!;
+    hint();
+    emailInput.focus();
+  });
   form.querySelectorAll('input[name=via]').forEach((r) => r.addEventListener('change', () => (sync(), form.querySelector<HTMLInputElement>(via() === 'wa' ? '[name=mobile]' : '[name=signin_email]')?.focus())));
   sync();
   return {
-    /** The target from the form, or an error message to show. */
+    /** The target from the form, an error message to show, or '' when the form itself asks about the e-mail address. */
     read(): SignInTarget | string {
       if (via() === 'wa') {
         const mobile = mobile10(form.querySelector<HTMLInputElement>('[name=mobile]')!.value);
         return mobile ? { via: 'wa', mobile } : 'Enter a 10-digit Indian mobile number.';
       }
-      const email = form.querySelector<HTMLInputElement>('[name=signin_email]')!.value.trim().toLowerCase();
-      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? { via: 'email', email } : 'Enter your e-mail address.';
+      const email = emailInput.value.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Enter your e-mail address.';
+      const meant = suggestEmail(email);
+      if (meant && warned !== email) {
+        warned = email;
+        hint(meant);
+        return '';
+      }
+      hint();
+      return { via: 'email', email };
     },
   };
 }

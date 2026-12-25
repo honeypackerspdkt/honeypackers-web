@@ -113,6 +113,8 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   owner-only write by the existing storage policies; no migration, no deploy). `Base.astro` puts the styles in `<style id="site-theme">`: built in at
   build time (`lib/site-theme.ts`), then the copy remembered in localStorage `hp-theme`, then `scripts/site-theme.ts` fetches the latest.
   No saved file = the original colours in `brand.css`. Theme-able parts use `--cta`, `--tint-1/2`, `--bar`, `--block`, `--badge-bg` with the brand colour as fallback.
+- Misspelt e-mail at sign-in (25 Dec 2026): `suggestEmail` in `packages/box-core/src/email-typo.ts` spots "gamil.com" and similar; `lib/signin-form.ts`
+  (My account, checkout) and the admin's `SignIn` ask "Did you mean …@gmail.com?" before any code is sent. Pressing the button again uses the address as typed.
 
 ## Rules
 - Prices only through box-core (`priceCustomBox` etc.); never re-implement box maths here.
