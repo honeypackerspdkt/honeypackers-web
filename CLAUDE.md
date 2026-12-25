@@ -107,6 +107,13 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   Supabase project "honeypackerspdkt's Project" (ref `gvsjdrsydgbkdxrgmlmb`, Mumbai, org honeypackerspdkt) holds the migrations 01–09 in `admin/supabase/migrations` (the earlier `wungbckyjamjwbxrfkle` project in Paavai-Embroidery is no longer used).
 - Linked deps (`file:`): `../rajesh-hub/packages/{tokens,web-growth}` (admin also ui, print, supabase-kit). Netlify clones rajesh-hub (`scripts/netlify-build.sh`).
 
+- Website colours (owner's choice 25 Dec 2026): the owner picks them in the admin, App settings → **Website colours** (`admin/src/screens/WebsiteColours.tsx`:
+  8 pastel + 5 classic sets, or own main / button / tint colours + pastel look, live preview of the real site in a frame). Sets, maths and readability
+  (every text pair is darkened to 4.5:1) are in `packages/box-core/src/site-theme.ts`. Saved as `public-media/<org_id>/site/theme.json` (public read,
+  owner-only write by the existing storage policies; no migration, no deploy). `Base.astro` puts the styles in `<style id="site-theme">`: built in at
+  build time (`lib/site-theme.ts`), then the copy remembered in localStorage `hp-theme`, then `scripts/site-theme.ts` fetches the latest.
+  No saved file = the original colours in `brand.css`. Theme-able parts use `--cta`, `--tint-1/2`, `--bar`, `--block`, `--badge-bg` with the brand colour as fallback.
+
 ## Rules
 - Prices only through box-core (`priceCustomBox` etc.); never re-implement box maths here.
 - No hard-coded brand colours outside `brand.css` token overrides. Font: Manrope everywhere (owner's choice, matches the

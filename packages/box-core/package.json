@@ -15,7 +15,8 @@
     "./company": "./src/company.ts",
     "./types": "./src/types.ts",
     "./invoice": "./src/invoice.ts",
-    "./artwork": "./src/artwork.ts"
+    "./artwork": "./src/artwork.ts",
+    "./site-theme": "./src/site-theme.ts"
   },
   "files": ["src", "assets"],
   "dependencies": {

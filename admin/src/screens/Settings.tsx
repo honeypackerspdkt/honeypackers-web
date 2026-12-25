@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from 'react';
-import { Building2, Calculator, ChevronRight, CircleHelp, DatabaseBackup, FileText, ImagePlus, Layers, ListChecks, Palette, Plus, Trash2, X } from 'lucide-react';
+import { Building2, Calculator, ChevronRight, CircleHelp, DatabaseBackup, FileText, Globe, ImagePlus, Layers, ListChecks, Palette, Plus, Trash2, X } from 'lucide-react';
 import { usePerms, useStore } from '../store';
 import { useNav } from '../nav';
 import { GST_STATES, stateFromGstin } from '@honeypackers/box-core/gst';
@@ -7,6 +7,7 @@ import { logoFromFile } from '../lib/image';
 import { fmtDateTime, num } from '../lib/format';
 import { gradeFromKey, gradeKey, gradeLabel, stockByGrade } from '../lib/stock';
 import type { Settings } from '../lib/types';
+import { WebsiteColours } from './WebsiteColours';
 import { Confirm, Field, Header, List, NumInput, Page, Row, Segmented, Sheet, Toggle } from '../ui';
 
 /**
@@ -33,7 +34,7 @@ const FORM_KEYS: FormKeys[] = [
 ];
 const pick = (s: Settings): Form => Object.fromEntries(FORM_KEYS.map((k) => [k, s[k]])) as unknown as Form;
 
-type SectionId = 'company' | 'invoice' | 'pricing' | 'stock' | 'lists' | 'backup' | 'appearance';
+type SectionId = 'company' | 'invoice' | 'pricing' | 'stock' | 'lists' | 'website' | 'backup' | 'appearance';
 const THEME_LABEL: Record<Settings['theme'], string> = { system: 'Follows your phone', light: 'Light', dark: 'Dark' };
 const SECTIONS: { id: SectionId; label: string; icon: ComponentType<{ size?: number; className?: string }>; summary: (s: Settings) => string }[] = [
   { id: 'company', label: 'Business', icon: Building2, summary: (s) => s.businessName || 'Name, logo, GSTIN, address' },
@@ -50,11 +51,12 @@ const SECTIONS: { id: SectionId; label: string; icon: ComponentType<{ size?: num
     },
   },
   { id: 'lists', label: 'Lists', icon: ListChecks, summary: (s) => { const n = (s.payModes || []).length; return `${n} payment ${n === 1 ? 'method' : 'methods'}`; } },
+  { id: 'website', label: 'Website colours', icon: Globe, summary: () => 'Colours of honeypackers.in' },
   { id: 'backup', label: 'Backup', icon: DatabaseBackup, summary: (s) => (s.autoBackup ? `Daily backup on · keep ${s.keepBackups} days` : 'Daily backup off') },
   { id: 'appearance', label: 'Appearance', icon: Palette, summary: (s) => THEME_LABEL[s.theme] },
 ];
 /** Company, invoice, pricing, paper rules and lists are shared by everyone and changed by the owner; backup and appearance belong to this device. */
-const OWNER_ONLY = new Set<SectionId>(['company', 'invoice', 'pricing', 'stock', 'lists']);
+const OWNER_ONLY = new Set<SectionId>(['company', 'invoice', 'pricing', 'stock', 'lists', 'website']);
 const iconBox = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary';
 
 const kg = (n: number) => `${num(n, 1)} kg`;
@@ -465,6 +467,8 @@ export function SettingsPage({ section }: { section?: string }) {
             </Panel>
           )}
 
+          {active === 'website' && <WebsiteColours />}
+
           {active === 'appearance' && (
             <Panel>
               <Segmented<Settings['theme']>
@@ -483,7 +487,7 @@ export function SettingsPage({ section }: { section?: string }) {
           )}
         </div>
 
-        <p className="px-2 pb-2 text-center text-[12.5px] text-muted-foreground">Switches, lists and chips apply straight away. Typed fields are saved with the Save button.</p>
+        {active !== 'website' && <p className="px-2 pb-2 text-center text-[12.5px] text-muted-foreground">Switches, lists and chips apply straight away. Typed fields are saved with the Save button.</p>}
         {dirty && <div className="h-24" />}
       </Page>
 

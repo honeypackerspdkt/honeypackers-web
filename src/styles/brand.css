@@ -143,7 +143,7 @@
 .art__ink select, .art__edit select { min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; color: var(--ink); padding: 0 8px; }
 .art__sides { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .art__sides button { flex: none; min-height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink); font: 600 0.9rem var(--font-body); cursor: pointer; }
-.art__sides button b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 0.75rem; }
+.art__sides button b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; border-radius: 999px; background: var(--orange); color: var(--cta-ink, #fff); font-size: 0.75rem; }
 .art__sides button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: #fff; }
 .art__stage { display: grid; place-items: center; background: var(--lavender-50); border: 1px dashed var(--border); border-radius: 12px; padding: 12px; }
 .art__stage canvas { display: block; max-width: 100%; border-radius: 4px; box-shadow: 0 6px 18px color-mix(in oklab, var(--brand) 18%, transparent); touch-action: none; }
@@ -225,8 +225,8 @@ h3 { letter-spacing: -0.02em; }
 .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
 
 /* promo strip + header */
-.promo-bar { background: var(--brand); color: #fff; font-size: 0.86rem; font-weight: 600; }
-.promo-bar svg { color: var(--orange); }
+.promo-bar { background: var(--bar, var(--brand)); color: var(--bar-ink, #fff); font-size: 0.86rem; font-weight: 600; }
+.promo-bar svg { color: var(--bar-mark, var(--orange)); }
 .promo-bar__inner { display: flex; justify-content: center; gap: 22px; padding: 6px 16px; flex-wrap: wrap; }
 .promo-bar__inner span { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 640px) { .promo-bar__inner span:not(:first-child) { display: none; } }
@@ -251,6 +251,9 @@ h3 { letter-spacing: -0.02em; }
 .shop-header__icons { display: flex; gap: 4px; margin-left: auto; }
 .icon-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
 .icon-btn:hover, .icon-btn[aria-current='page'] { background: var(--lavender); color: var(--ink); }
+/* Buy now: the theme's button colour (App settings → Website colours in the admin; the brand colour by default) */
+.btn[data-buy] { background: var(--cta, var(--brand)); border-color: var(--cta, var(--brand)); color: var(--cta-ink, #fff); }
+.btn[data-buy]:hover { filter: brightness(0.96); }
 .badge { position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #fff; font: 700 0.75rem/20px var(--font-num); text-align: center; }
 .menu { display: none; }
 @media (max-width: 1000px) {
