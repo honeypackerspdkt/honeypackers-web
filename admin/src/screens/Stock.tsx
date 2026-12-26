@@ -1,3 +1,5 @@
+import { lengthsText } from '@honeypackers/box-core/units';
+import { SizeInput } from '../unit';
 import { useState } from 'react';
 import { ChevronRight, Layers, Pencil, Plus, Scissors, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '../store';
@@ -34,7 +36,7 @@ function ReelTile({ reel, balance, mode, onOpen }: ReelItem & { mode: 'grade' | 
   return (
     <Tile
       onClick={onOpen}
-      badge={mode === 'grade' ? `${num(reel.width, 0)} mm` : gradeLabel(reel.gsm, reel.bf)}
+      badge={mode === 'grade' ? lengthsText([reel.width]) : gradeLabel(reel.gsm, reel.bf)}
       flag={used ? 'Used up' : lowReel ? 'Almost done' : `#${reel.number}`}
       flagTone={used ? 'muted' : lowReel ? 'warn' : 'muted'}
       big={num(balance, 1)}
@@ -69,7 +71,7 @@ function ReelItems({ layout, items, mode, addLabel, onOpen, onAdd }: { layout: L
           onClick={() => onOpen(reel.id)}
           title={
             <>
-              #{reel.number} <span className="font-normal text-muted-foreground">· {mode === 'grade' ? `${num(reel.width, 0)} mm` : gradeLabel(reel.gsm, reel.bf)}</span>
+              #{reel.number} <span className="font-normal text-muted-foreground">· {mode === 'grade' ? lengthsText([reel.width]) : gradeLabel(reel.gsm, reel.bf)}</span>
             </>
           }
           sub={`${reel.supplier || 'No supplier'} · ${fmtDate(reel.receivedAt)}`}
@@ -153,7 +155,7 @@ export function StockList() {
             sizes.map((g) => (
               <Section
                 key={g.width}
-                title={`${num(g.width, 0)} mm`}
+                title={lengthsText([g.width])}
                 action={
                   <span className="tnum text-[13px] font-semibold text-muted-foreground">
                     {kg(g.kg)} in stock · {kg(g.purchased)} bought
@@ -165,7 +167,7 @@ export function StockList() {
                   layout={layout}
                   items={g.reels}
                   mode="size"
-                  addLabel={`Purchased ${num(g.width, 0)} mm`}
+                  addLabel={`Purchased ${lengthsText([g.width])}`}
                   onOpen={(id) => nav.push({ name: 'reel', id })}
                   onAdd={() => nav.push({ name: 'reelEdit', width: g.width })}
                 />
@@ -259,7 +261,7 @@ export function ReelDetail({ id }: { id: string }) {
             </div>
             <div className="tnum mt-1 text-[12.5px] text-muted-foreground">of {kg(reel.weightIn)} received</div>
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/60 pt-4 text-[14px]">
-              <Info k="Width" v={`${reel.width} mm`} />
+              <Info k="Width" v={lengthsText([reel.width])} />
               <Info k="Rate" v={reel.rate ? `${data.settings.currency}${num(reel.rate)} / kg` : '—'} />
               <Info k="Supplier" v={reel.supplier || '—'} />
               <Info k="Received" v={fmtDate(reel.receivedAt)} />
@@ -445,7 +447,7 @@ export function ReelEdit({ id, width, bf, gsm }: { id?: string; width?: number; 
                   <NumInput value={f.gsm} onValue={(v) => setF({ ...f, gsm: v })} />
                 </Field>
                 <Field label="Width">
-                  <NumInput value={f.width} onValue={(v) => setF({ ...f, width: v })} suffix="mm" />
+                  <SizeInput value={f.width} onValue={(mm) => setF({ ...f, width: mm })} />
                 </Field>
               </div>
               {sizes.length > 0 && (

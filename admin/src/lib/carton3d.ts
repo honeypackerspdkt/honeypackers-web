@@ -199,9 +199,22 @@ export function canvasTexture(cv: HTMLCanvasElement | HTMLImageElement): Texture
 
 /* ───────── shared materials (made once per page) ───────── */
 
+/** How a carton looks: outside liner colour, and a mailer (one-piece tuck-in lid, no tape) instead of a taped carton. */
+export interface CartonLook {
+  colour?: 'brown' | 'white';
+  mailer?: boolean;
+}
+export const lookKey = (l: CartonLook) => `${l.colour === 'white' ? 'white' : ''}${l.mailer ? 'mailer' : ''}`;
+
+/** White top liner on the same kraft board (inside, fluting and cut edges stay brown). */
+function whitePalette(p: Palette): Palette {
+  return { ...p, hi: css('--carton-white-hi', '#ffffff'), base: css('--carton-white', '#f7f5f0'), lo: css('--carton-white-lo', '#e6e2d9'), dark: css('--carton-white-dark', '#cbc5b9') };
+}
+
 const TILE = 168; // one kraft texture tile covers this many units
 interface Kit {
   board: { map: Texture; bump: Texture };
+  white?: { map: Texture; bump: Texture };
   inside: { map: Texture; bump: Texture };
   flute: Texture;
   plain: MeshStandardMaterial;
@@ -260,17 +273,21 @@ function getKit(): Kit {
 }
 
 /** Board material for a face of u × v units (outside or inside liner); textures are shared, only the repeat differs. */
-function boardMat(kind: 'out' | 'in', u: number, v: number): Material {
+function boardMat(kind: 'out' | 'white' | 'in', u: number, v: number): Material {
   const k = getKit();
   const key = `${kind}:${(u / TILE).toFixed(2)}:${(v / TILE).toFixed(2)}`;
   let m = k.cache.get(key);
   if (!m) {
-    const src = kind === 'out' ? k.board : k.inside;
+    if (kind === 'white' && !k.white) {
+      const w = kraft(504, 504, whitePalette(palette()).base, whitePalette(palette()), 11, 1);
+      k.white = { map: repeatTex(w.map, true), bump: repeatTex(w.bump, false) };
+    }
+    const src = kind === 'out' ? k.board : kind === 'white' ? k.white! : k.inside;
     const map = src.map.clone();
     const bump = src.bump.clone();
     map.repeat.set(u / TILE, v / TILE);
     bump.repeat.copy(map.repeat);
-    m = new MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.6, roughness: kind === 'out' ? 0.86 : 0.95, metalness: 0, envMapIntensity: kind === 'out' ? 0.22 : 0.3 });
+    m = new MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.6, roughness: kind === 'in' ? 0.95 : 0.86, metalness: 0, envMapIntensity: kind === 'out' ? 0.22 : kind === 'white' ? 0.45 : 0.3 });
     k.cache.set(key, m);
   }
   return m;
@@ -302,13 +319,14 @@ export interface Carton {
 }
 
 /** A closed carton `L` long (x), `H` high (y) and `Wd` wide (z), centred on the origin. */
-export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boolean } = {}): Carton {
+export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boolean } & CartonLook = {}): Carton {
   const k = getKit();
-  const tape = opts.tape ?? true;
+  const mailer = opts.mailer ?? false;
+  const tape = !mailer && (opts.tape ?? true);
   const diag = Math.hypot(L, H, Wd);
   const T = Math.min(6, Math.max(2, diag * 0.011)); // board thickness
   const P = k.plain;
-  const out = (u: number, v: number) => boardMat('out', u, v);
+  const out = (u: number, v: number) => boardMat(opts.colour === 'white' ? 'white' : 'out', u, v);
   const inn = (u: number, v: number) => boardMat('in', u, v);
   const geos: BufferGeometry[] = [];
   const mesh = (geo: BufferGeometry, mat: Material | Material[], shadow = true) => {
@@ -337,7 +355,8 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
   bottom.position.set(0, -H / 2 + T / 2, 0);
   const seam = mesh(new BoxGeometry(L - 2 * T, 0.1, Math.max(0.6, T * 0.3)), k.seam, false);
   seam.position.set(0, -H / 2 - 0.05, 0);
-  g.add(front, back, right, left, bottom, seam);
+  g.add(front, back, right, left, bottom);
+  if (!mailer) g.add(seam);
 
   // short side flaps on the side walls
   const md = Math.min(Wd / 2, L / 2 - T);
@@ -352,8 +371,8 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
     g.add(pv);
     return pv;
   };
-  const minorR = minor(1);
-  const minorL = minor(-1);
+  const minorR = mailer ? null : minor(1);
+  const minorL = mailer ? null : minor(-1);
 
   // long flaps on the front and back, meeting in the middle with a small gap; each carries half the tape
   const tapeW = Math.min(48, Wd * 0.3);
@@ -374,8 +393,21 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
     g.add(pv);
     return pv;
   };
-  const flapB = major(1);
-  const flapA = major(-1);
+  const flapB = mailer ? null : major(1);
+  const flapA = mailer ? null : major(-1);
+
+  // mailer: one lid hinged along the back, its front lip tucked down inside the front wall
+  const lid = mailer ? new Group() : null;
+  if (lid) {
+    lid.position.set(0, H / 2, -Wd / 2 + T);
+    const top = mesh(panel(L, T, Wd), [out(T, Wd), out(T, Wd), out(L, Wd), inn(L, Wd), out(L, T), out(L, T)]);
+    top.position.set(0, T / 2, Wd / 2 - T);
+    const lipH = Math.min(H * 0.7, Wd * 0.4);
+    const lip = mesh(panel(L - 4 * T, lipH, T), [edgeMat(lipH), edgeMat(lipH), P, edgeMat(L), out(L, lipH), inn(L, lipH)]);
+    lip.position.set(0, -lipH / 2 + T / 2, Wd - 2.6 * T);
+    lid.add(top, lip);
+    g.add(lid);
+  }
 
   if (tape) {
     const drop = Math.min(H * 0.3, 65);
@@ -439,10 +471,11 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
     t = Math.min(1, Math.max(0, t));
     const a = ease(Math.min(1, t / 0.6)) * ((115 * Math.PI) / 180);
     const b = ease(Math.min(1, Math.max(0, (t - 0.4) / 0.6))) * ((100 * Math.PI) / 180);
-    flapA.rotation.x = -a;
-    flapB.rotation.x = a;
-    minorR.rotation.z = -b;
-    minorL.rotation.z = b;
+    if (lid) lid.rotation.x = -a;
+    if (flapA) flapA.rotation.x = -a;
+    if (flapB) flapB.rotation.x = a;
+    if (minorR) minorR.rotation.z = -b;
+    if (minorL) minorL.rotation.z = b;
   };
 
   return {
@@ -610,15 +643,15 @@ class CartonStage {
     return this.logoTex;
   }
 
-  show(d: Dims, view: View, art: Partial<Record<BoxSide, Texture>> = {}) {
-    const key = `${d.length}x${d.width}x${d.height}`;
+  show(d: Dims, view: View, art: Partial<Record<BoxSide, Texture>> = {}, look: CartonLook = {}) {
+    const key = `${d.length}x${d.width}x${d.height}${lookKey(look)}`;
     if (key !== this.dimsKey || !this.carton) {
       this.dimsKey = key;
       if (this.carton) {
         this.root.remove(this.carton.group);
         this.carton.dispose();
       }
-      this.carton = buildCarton(d.length, d.height, d.width);
+      this.carton = buildCarton(d.length, d.height, d.width, look);
       this.root.add(this.carton.group);
       this.root.scale.setScalar(2 / (Math.hypot(d.length, d.width, d.height) || 1));
     }
@@ -670,8 +703,8 @@ function samplePrint(d: Dims, text: string): Texture {
   );
 }
 
-export function snapshot(d: Dims, view: View, opts: { print?: string } = {}): Promise<string | null> {
-  const key = `${d.length}x${d.width}x${d.height}@${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}${opts.print ? `#${opts.print}` : ''}`;
+export function snapshot(d: Dims, view: View, opts: { print?: string } & CartonLook = {}): Promise<string | null> {
+  const key = `${d.length}x${d.width}x${d.height}@${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}${opts.print ? `#${opts.print}` : ''}${lookKey(opts)}`;
   let p = snaps.get(key);
   if (p) return p;
   p = queue.then(
@@ -689,7 +722,7 @@ export function snapshot(d: Dims, view: View, opts: { print?: string } = {}): Pr
         }
         if (!snapStage) return done(null);
         snapStage.logo = logo;
-        snapStage.show(d, view, opts.print ? { front: samplePrint(d, opts.print) } : {});
+        snapStage.show(d, view, opts.print ? { front: samplePrint(d, opts.print) } : {}, opts);
         snapStage.renderer.domElement.toBlob((b) => done(b ? URL.createObjectURL(b) : null), 'image/webp', 0.92);
       });
     },
@@ -702,7 +735,7 @@ export function snapshot(d: Dims, view: View, opts: { print?: string } = {}): Pr
 /* a live carton behind a box picture's SVG (which keeps the size labels and takes the drag) */
 
 export interface LiveCarton {
-  set(d: Dims, view: View, art?: Partial<Record<BoxSide, string>>): void;
+  set(d: Dims, view: View, art?: Partial<Record<BoxSide, string>>, look?: CartonLook): void;
   /** Frees the WebGL context and removes the canvas (when the screen closes). */
   dispose(): void;
 }
@@ -724,11 +757,11 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
 
   const loader = new TextureLoader();
   const textures = new Map<string, Texture>();
-  let last: [Dims, View, Partial<Record<BoxSide, string>>] | null = null;
+  let last: [Dims, View, Partial<Record<BoxSide, string>>, CartonLook] | null = null;
 
   const draw = () => {
     if (!last) return;
-    const [d, view, urls] = last;
+    const [d, view, urls, look] = last;
     const art: Partial<Record<BoxSide, Texture>> = {};
     for (const [side, url] of Object.entries(urls) as [BoxSide, string][]) {
       if (!url) continue;
@@ -748,7 +781,7 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
       t.dispose();
       textures.delete(url);
     }
-    stage.show(d, view, art);
+    stage.show(d, view, art, look);
   };
 
   const fit = () => {
@@ -772,8 +805,8 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
   fit();
 
   return {
-    set(d, view, art = {}) {
-      last = [d, view, art];
+    set(d, view, art = {}, look = {}) {
+      last = [d, view, art, look];
       draw();
     },
     dispose() {

@@ -62,6 +62,7 @@ export function ordersFromRows(orders: Row[], items: Row[], payments: Row[]): Or
           rate: num(i.rate),
           ...(i.hsn ? { hsn: str(i.hsn) } : {}),
           ...(i.unit ? { unit: str(i.unit) } : {}),
+          ...(i.tax_pct != null ? { taxPct: num(i.tax_pct) } : {}),
           ...(i.spec ? { spec: i.spec as Order['items'][number]['spec'] } : {}),
         })),
       discount: num(o.discount),

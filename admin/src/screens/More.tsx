@@ -1,9 +1,11 @@
+import { nameIn, sizeSearch, sizeText, specText } from '@honeypackers/box-core/units';
+import { UnitSwitch } from '../unit';
 import { useState } from 'react';
 import { Box, CircleHelp, Container, Cloud, DatabaseBackup, Globe, Inbox as InboxIcon, Layers, Package, Plus, Settings2, UserCog } from 'lucide-react';
 import { setupProblems } from '@honeypackers/box-core/pricing';
 import { usePerms, useStore } from '../store';
 import { useNav } from '../nav';
-import { calcBox, estimate, specLabel } from '@honeypackers/box-core/calc';
+import { calcBox, estimate } from '@honeypackers/box-core/calc';
 import { stockAlerts, stockByGrade } from '../lib/stock';
 import { boxStockSummary } from '../lib/box-stock';
 import { money, num, timeAgo } from '../lib/format';
@@ -54,6 +56,10 @@ export function More() {
     <>
       <Header title="More" large />
       <Page>
+        <div className="card mb-6 flex items-center gap-4 p-4 lg:hidden">
+          <span className="flex-1 text-[15px] font-medium">Show sizes in</span>
+          <div className="w-36"><UnitSwitch /></div>
+        </div>
         <Section>
           <List>
             <Row
@@ -201,7 +207,7 @@ export function BoxesList() {
   const customers = new Map(data.customers.map((c) => [c.id, c]));
   const all = [...data.boxes].sort((a, b) => a.name.localeCompare(b.name));
   const s = q.trim().toLowerCase();
-  const list = all.filter((b) => !s || [b.name, customers.get(b.customerId || '')?.name, specLabel(b.spec)].some((x) => x?.toLowerCase().includes(s)));
+  const list = all.filter((b) => !s || [b.name, customers.get(b.customerId || '')?.name, specText(b.spec), sizeSearch(b.spec)].some((x) => x?.toLowerCase().includes(s)));
   const add = { label: 'New box', onClick: () => nav.push({ name: 'box' }) };
 
   return (
@@ -240,14 +246,14 @@ export function BoxesList() {
                   <Tile
                     key={b.id}
                     onClick={() => nav.push({ name: 'box', id: b.id })}
-                    badge={`${num(b.spec.length, 0)}×${num(b.spec.width, 0)}×${num(b.spec.height, 0)} mm`}
+                    badge={sizeText(b.spec, '×')}
                     flag={`${b.spec.ply} ply`}
                     flagTone="muted"
                     big={price > 0 ? money(price, cur) : '—'}
                     unit="/ box"
                     left={`BS ${num(r.bs, 1)}`}
                     right={`${num(r.weight, 0)} g`}
-                    caption={[b.name, customers.get(b.customerId || '')?.name].filter(Boolean).join(' · ')}
+                    caption={[nameIn(b.name, b.spec), customers.get(b.customerId || '')?.name].filter(Boolean).join(' · ')}
                   />
                 );
               })}
@@ -259,8 +265,8 @@ export function BoxesList() {
                   key={b.id}
                   onClick={() => nav.push({ name: 'box', id: b.id })}
                   icon={<Box size={20} className="text-primary" />}
-                  title={b.name}
-                  sub={[specLabel(b.spec), customers.get(b.customerId || '')?.name].filter(Boolean).join(' · ')}
+                  title={nameIn(b.name, b.spec)}
+                  sub={[specText(b.spec), customers.get(b.customerId || '')?.name].filter(Boolean).join(' · ')}
                 />
               ))}
             </List>

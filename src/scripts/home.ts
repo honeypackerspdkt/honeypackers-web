@@ -1,6 +1,7 @@
 import { printColours, printKindsFor } from '@honeypackers/box-core/artwork';
 import type { WebShop } from '@honeypackers/box-core/pricing';
-import { catalog, priceList, productHref } from '../lib/catalog';
+import { groupProducts } from '@honeypackers/box-core/product-groups';
+import { catalog, groupHref, priceList } from '../lib/catalog';
 import { productTile, rs } from '../lib/product-card';
 import { wireTiles } from '../lib/add-to-cart';
 import { builderResult, builderText, gradesFor, sizeMm, type BuilderInput } from '../lib/box-builder';
@@ -442,9 +443,13 @@ function featured() {
   box.querySelector('[data-prow-next]')?.addEventListener('click', () => step(1));
   const built = new Set<string>(JSON.parse(box.dataset.built || '[]'));
   wireTiles(tiles);
-  void catalog().then((r) => {
-    if (r.source === 'live') tiles.innerHTML = r.products.map((p) => productTile(p, productHref(p, built), { buy: true })).join('');
+  const draw = () => catalog().then((r) => {
+    if (r.products.length) tiles.innerHTML = groupProducts(r.products).map((g) => productTile(g, groupHref(g, built), { buy: true })).join('');
   });
+  void catalog().then((r) => {
+    if (r.source === 'live') void draw();
+  });
+  window.addEventListener('unit-change', () => void draw());
 }
 
 /**

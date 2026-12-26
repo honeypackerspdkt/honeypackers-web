@@ -11,12 +11,12 @@ describe('box-svg', () => {
     expect(svg.match(/class="bx-face"/g)).toHaveLength(3);
     expect(svg.match(/class="bx-hidden"/g)).toHaveLength(3);
     expect(svg.match(/class="bx-seam"/g)).toHaveLength(1);
-    expect([...svg.matchAll(/class="bx-label"[^>]*>([^<]+)</g)].map((m) => m[1]).sort()).toEqual(['H 150', 'L 300', 'W 200']);
+    expect([...svg.matchAll(/class="bx-label"[^>]*>([^<]+)</g)].map((m) => m[1]).sort()).toEqual(['H 5.9″', 'L 11.8″', 'W 7.9″']);
     expect(svg).not.toContain('NaN');
   });
   it('can leave the dimensions out, and describes the box', () => {
     expect(boxSvgInner({ length: 1, width: 1, height: 1 }, defaultView, false)).not.toContain('bx-dim');
-    expect(boxLabel({ length: 1200, width: 200, height: 150 })).toContain('1,200 by 200 by 150 mm');
+    expect(boxLabel({ length: 1200, width: 200, height: 150 })).toContain('47.2 by 7.9 by 5.9 inch');
   });
 });
 

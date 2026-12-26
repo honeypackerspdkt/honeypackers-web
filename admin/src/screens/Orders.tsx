@@ -1,3 +1,4 @@
+import { nameIn, specText } from '@honeypackers/box-core/units';
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Check, ClipboardList, Copy, Download, FileText, Globe, Link2, MessageCircle, Pencil, Phone, Plus, Share2, Smartphone, Trash2, UserPlus, Wallet, X } from 'lucide-react';
 import { artworkSummary } from '@honeypackers/box-core/artwork';
@@ -5,7 +6,7 @@ import { cloudConfigured } from '../lib/cloud/config';
 import { usePerms, useStore } from '../store';
 import { canMoveStatus } from '../lib/roles';
 import { useNav } from '../nav';
-import { calcBox, estimate, isOpen, itemBoxes, orderTotals, specLabel } from '@honeypackers/box-core/calc';
+import { calcBox, estimate, isOpen, itemBoxes, orderTotals } from '@honeypackers/box-core/calc';
 import { fmtDate, money, money0, num, relDays, telHref, todayISO, uid, waHref } from '../lib/format';
 import { orderText, shareText } from '../lib/share';
 import { shareFile } from '../lib/sharefile';
@@ -476,9 +477,9 @@ export function OrderDetail({ id }: { id: string }) {
             {o.items.map((it) => (
               <div key={it.id} className="flex items-start justify-between gap-3 p-4">
                 <div className="min-w-0">
-                  <div className="text-[15px] font-semibold">{it.description || 'Item'}</div>
+                  <div className="text-[15px] font-semibold">{nameIn(it.description, it.spec) || 'Item'}</div>
                   <div className="tnum text-[13px] text-muted-foreground">
-                    {p.money ? `${num(it.qty, 0)} × ${money(it.rate, cur)}` : `${num(it.qty, 0)} pcs${it.spec ? ` · ${specLabel(it.spec)}` : ''}`}
+                    {p.money ? `${num(it.qty, 0)} × ${money(it.rate, cur)}` : `${num(it.qty, 0)} pcs${it.spec ? ` · ${specText(it.spec)}` : ''}`}
                   </div>
                 </div>
                 {p.money && <div className="tnum shrink-0 text-[15px] font-semibold">{money(it.qty * it.rate, cur)}</div>}
@@ -499,7 +500,7 @@ export function OrderDetail({ id }: { id: string }) {
           <dl className="card tnum space-y-2 p-4 text-[14px]">
             <Line k="Subtotal" v={money(t.subtotal, cur)} />
             {o.discount > 0 && <Line k="Discount" v={`−${money(o.discount, cur)}`} />}
-            {o.taxPct > 0 && <Line k={`GST ${num(o.taxPct)}%`} v={money(t.tax, cur)} />}
+            {t.taxes.map((r) => <Line key={r.rate} k={`GST ${num(r.rate)}%`} v={money(r.tax, cur)} />)}
             <div className="flex items-baseline justify-between border-t border-border/60 pt-2 text-[17px] font-bold">
               <span>Total</span>
               <span>{money(t.total, cur)}</span>
@@ -702,8 +703,9 @@ export function OrderEdit({ id, customerId: initialCustomer, prefill }: { id?: s
     const b = data.boxes.find((x) => x.id === boxId);
     if (!b) return;
     const unit = estimate(calcBox(b.spec).paperCost, b.pricing, 1).unitPrice;
-    const label = specLabel(b.spec);
-    setItems((xs) => [...xs, { id: uid(), description: b.name === label ? label : `${b.name} · ${label}`, qty: 1000, rate: Math.round(unit * 100) / 100, spec: b.spec, boxId: b.id }]);
+    const label = specText(b.spec);
+    const own = nameIn(b.name, b.spec);
+    setItems((xs) => [...xs, { id: uid(), description: own === label ? label : `${own} · ${label}`, qty: 1000, rate: Math.round(unit * 100) / 100, spec: b.spec, boxId: b.id }]);
     setBoxSheet(false);
   };
 
@@ -798,12 +800,20 @@ export function OrderEdit({ id, customerId: initialCustomer, prefill }: { id?: s
                     <NumInput value={it.rate} onValue={(v) => patchItem(it.id, { rate: v })} suffix={cur} />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-3 gap-3">
                   <Field label="HSN / SAC">
                     <input className="input" inputMode="numeric" value={it.hsn || ''} onChange={(e) => patchItem(it.id, { hsn: e.target.value })} placeholder={data.settings.defaultHsn || 'Default'} />
                   </Field>
                   <Field label="Unit">
                     <input className="input" value={it.unit || ''} onChange={(e) => patchItem(it.id, { unit: e.target.value })} placeholder={data.settings.defaultUnit || 'Nos.'} />
+                  </Field>
+                  <Field label="GST">
+                    <select className="input" aria-label={`Item ${n + 1} GST`} value={it.taxPct ?? ''} onChange={(e) => patchItem(it.id, { taxPct: e.target.value === '' ? undefined : Number(e.target.value) })}>
+                      <option value="">Same as order ({num(taxPct)}%)</option>
+                      {[...new Set([0, 5, 18, 40, ...(it.taxPct != null ? [it.taxPct] : [])])].sort((a, b) => a - b).map((r) => (
+                        <option key={r} value={r}>{r}%</option>
+                      ))}
+                    </select>
                   </Field>
                 </div>
                 <div className="tnum flex justify-between text-[14px]">
@@ -829,14 +839,14 @@ export function OrderEdit({ id, customerId: initialCustomer, prefill }: { id?: s
               <Field label="Discount">
                 <NumInput value={discount} onValue={setDiscount} suffix={cur} />
               </Field>
-              <Field label="GST">
+              <Field label="GST (order)">
                 <NumInput value={taxPct} onValue={setTaxPct} suffix="%" />
               </Field>
             </div>
             <dl className="tnum space-y-1.5 border-t border-border/60 pt-3 text-[14px]">
               <Line k="Subtotal" v={money(t.subtotal, cur)} />
               {discount > 0 && <Line k="Discount" v={`−${money(discount, cur)}`} />}
-              <Line k={`GST ${num(taxPct)}%`} v={money(t.tax, cur)} />
+              {t.taxes.map((r) => <Line key={r.rate} k={`GST ${num(r.rate)}%`} v={money(r.tax, cur)} />)}
             </dl>
             <div className="flex items-baseline justify-between rounded-xl bg-foreground px-4 py-3 text-background">
               <span className="text-[13px] font-semibold opacity-80">Total</span>
@@ -896,8 +906,8 @@ export function OrderEdit({ id, customerId: initialCustomer, prefill }: { id?: s
               key={b.id}
               onClick={() => addBox(b.id)}
               icon={<Box size={20} className="text-primary" />}
-              title={b.name}
-              sub={[specLabel(b.spec), data.customers.find((c) => c.id === b.customerId)?.name].filter(Boolean).join(' · ')}
+              title={nameIn(b.name, b.spec)}
+              sub={[specText(b.spec), data.customers.find((c) => c.id === b.customerId)?.name].filter(Boolean).join(' · ')}
               chevron={false}
             />
           ))}

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { CompanySettings, Customer, InvoiceMeta, Order } from './types';
 import { splitTax, stateFromGstin, stateName } from './gst';
+import { itemTaxPct } from './calc';
 import { rupeesInWords } from './words';
 
 /* ------------------------------------------------------------------------------------------
@@ -18,7 +19,6 @@ export interface InvoiceModel {
   inter: boolean;
   items: { sno: number; desc: string; hsn: string; gstRate: number; qty: number; unit: string; price: number; amount: number }[];
   discount: number;
-  taxRate: number;
   cgst: number;
   sgst: number;
   igst: number;
@@ -27,7 +27,9 @@ export interface InvoiceModel {
   total: number;
   totalQty: number;
   totalUnit: string;
-  groups: { hsn: string; taxable: number; cgst: number; sgst: number; igst: number; tax: number }[];
+  /** GST per rate, lowest first. */
+  rates: { rate: number; cgst: number; sgst: number; igst: number }[];
+  groups: { hsn: string; rate: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number }[];
   bank: { holder: string; bank: string; account: string; branch: string; ifsc: string };
   declaration: string;
   currency: string;
@@ -55,7 +57,7 @@ export function buildInvoiceModel(order: Order, customer: Customer | undefined, 
     sno: i + 1,
     desc: it.description || 'Item',
     hsn: (it.hsn || s.defaultHsn || '').trim(),
-    gstRate: order.taxPct || 0,
+    gstRate: itemTaxPct(it, order),
     qty: it.qty || 0,
     unit: it.unit || s.defaultUnit || 'Nos.',
     price: it.rate || 0,
@@ -64,15 +66,27 @@ export function buildInvoiceModel(order: Order, customer: Customer | undefined, 
   const subtotal = r2(items.reduce((t, i) => t + i.amount, 0));
   const discount = Math.min(order.discount || 0, subtotal);
 
-  // Tax is worked out per HSN code, with any discount spread in proportion to value.
-  const byHsn = new Map<string, number>();
-  for (const it of items) byHsn.set(it.hsn, (byHsn.get(it.hsn) || 0) + it.amount);
-  const groups = [...byHsn.entries()].map(([hsn, value]) => {
+  // Tax is worked out per HSN code and GST rate, with any discount spread in proportion to value.
+  const byHsn = new Map<string, { hsn: string; rate: number; value: number }>();
+  for (const it of items) {
+    const key = `${it.gstRate}|${it.hsn}`;
+    const g = byHsn.get(key) || { hsn: it.hsn, rate: it.gstRate, value: 0 };
+    g.value += it.amount;
+    byHsn.set(key, g);
+  }
+  const groups = [...byHsn.values()].map(({ hsn, rate, value }) => {
     const taxable = r2(subtotal ? value - (discount * value) / subtotal : value);
-    const t = splitTax(taxable, order.taxPct || 0, inter);
-    return { hsn, taxable, cgst: t.cgst, sgst: t.sgst, igst: t.igst, tax: t.total };
+    const t = splitTax(taxable, rate, inter);
+    return { hsn, rate, taxable, cgst: t.cgst, sgst: t.sgst, igst: t.igst, tax: t.total };
   });
   const sum = (k: 'taxable' | 'cgst' | 'sgst' | 'igst' | 'tax') => r2(groups.reduce((t, g) => t + g[k], 0));
+  const rates = [...new Set(groups.map((g) => g.rate))]
+    .sort((a, b) => a - b)
+    .map((rate) => {
+      const of = groups.filter((g) => g.rate === rate);
+      const add = (k: 'cgst' | 'sgst' | 'igst') => r2(of.reduce((t, g) => t + g[k], 0));
+      return { rate, cgst: add('cgst'), sgst: add('sgst'), igst: add('igst') };
+    });
   const taxable = sum('taxable');
   const taxTotal = sum('tax');
 
@@ -101,7 +115,7 @@ export function buildInvoiceModel(order: Order, customer: Customer | undefined, 
     inter,
     items,
     discount,
-    taxRate: order.taxPct || 0,
+    rates,
     cgst: sum('cgst'),
     sgst: sum('sgst'),
     igst: sum('igst'),
@@ -176,12 +190,14 @@ export function drawInvoice(doc: jsPDF, m: InvoiceModel): void {
   }
   rows.push({ kind: 'gap', h: 4 });
   if (m.discount > 0) rows.push({ kind: 'tax', label: 'Less: Discount', rate: '', unit: '', amount: `-${money(m.discount)}`, h: 5.2 });
-  const half = m.taxRate / 2;
   const pct = (n: number) => String(+n.toFixed(2));
-  if (m.inter) rows.push({ kind: 'tax', label: `IGST ${pct(m.taxRate)}%`, rate: pct(m.taxRate), unit: '%', amount: money(m.igst), h: 5.2 });
-  else {
-    rows.push({ kind: 'tax', label: `CGST ${pct(half)}%`, rate: pct(half), unit: '%', amount: money(m.cgst), h: 5.2 });
-    rows.push({ kind: 'tax', label: `SGST ${pct(half)}%`, rate: pct(half), unit: '%', amount: money(m.sgst), h: 5.2 });
+  for (const r of m.rates) {
+    const half = pct(r.rate / 2);
+    if (m.inter) rows.push({ kind: 'tax', label: `IGST ${pct(r.rate)}%`, rate: pct(r.rate), unit: '%', amount: money(r.igst), h: 5.2 });
+    else {
+      rows.push({ kind: 'tax', label: `CGST ${half}%`, rate: half, unit: '%', amount: money(r.cgst), h: 5.2 });
+      rows.push({ kind: 'tax', label: `SGST ${half}%`, rate: half, unit: '%', amount: money(r.sgst), h: 5.2 });
+    }
   }
 
   // Vertical layout (mm)
@@ -387,8 +403,8 @@ export function drawInvoice(doc: jsPDF, m: InvoiceModel): void {
     hline(hdrBottom, cx[0], R);
     const rowH = 4.6;
     let gy = hdrBottom;
-    const ratePct = m.inter ? m.taxRate : m.taxRate / 2;
-    m.groups.slice(0, 3).forEach((g) => {
+    m.groups.slice(0, 4).forEach((g) => {
+      const ratePct = m.inter ? g.rate : g.rate / 2;
       const base = gy + 3.4;
       text(money(g.taxable), cx[1] - 1.5, base, { size: 8.5, align: 'right' });
       if (m.inter) {

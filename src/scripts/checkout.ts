@@ -1,4 +1,5 @@
-import { checkoutTotals, deliveryCharge, findZone, priceCart, type WebShop } from '@honeypackers/box-core/pricing';
+import { nameIn } from '../lib/units';
+import { cartTotals, deliveryCharge, findZone, priceCart, type WebShop } from '@honeypackers/box-core/pricing';
 import type { Product } from '@honeypackers/box-core/types';
 import { catalog, priceList } from '../lib/catalog';
 import { readCart, writeCart } from '../lib/products';
@@ -62,7 +63,7 @@ export async function initCheckout(root: HTMLElement) {
         deliv = delivery == null ? `Courier to ${esc(z.name)} is priced by enquiry for now.` : `<span class="stock-ok">Delivers to ${esc(z.name)}</span> in about ${z.days} day${z.days === 1 ? '' : 's'}${z.mode === 'pickup' ? ' (collect from our factory)' : ''} · ${Math.round(priced.weightKg)} kg`;
       }
     }
-    return { priced, delivery, deliv, t: checkoutTotals(priced.goods, delivery ?? 0, 5) };
+    return { priced, delivery, deliv, t: cartTotals(priced.lines, delivery ?? 0) };
   }
 
   function render() {
@@ -74,7 +75,7 @@ export async function initCheckout(root: HTMLElement) {
     $('[data-lines]').innerHTML = priced.lines
       .map(
         (l) => `<div class="mini-line">
-          <div><strong>${esc(l.product.name)}</strong><span class="small muted">Pack of ${l.pack.qty} · ${rs(l.pack.price)} a pack · ${l.boxes.toLocaleString('en-IN')} boxes</span></div>
+          <div><strong>${esc(nameIn(l.product.name, l.product.spec))}</strong><span class="small muted">Pack of ${l.pack.qty} · ${rs(l.pack.price)} a pack · ${l.boxes.toLocaleString('en-IN')} boxes</span></div>
           <strong class="mini-line__amt">${rs(l.amount)}</strong>
           <div class="qty"><button type="button" data-step="-1" data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}" aria-label="One pack less">${icon.minus(16)}</button><span>${l.count}</span><button type="button" data-step="1" data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}" aria-label="One pack more">${icon.plus(16)}</button></div>
           <div style="text-align:right"><button class="linkish small" type="button" data-remove data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}">Remove</button></div>
@@ -86,7 +87,7 @@ export async function initCheckout(root: HTMLElement) {
     $('[data-deliv]').innerHTML = deliv;
     $('[data-goods]').textContent = rs(priced.goods);
     $('[data-delivery]').textContent = delivery == null ? (pin.value.replace(/\D/g, '').length === 6 ? 'Ask us' : 'Enter pincode') : delivery === 0 ? 'Free' : rs(delivery);
-    $('[data-gst]').textContent = rs(t.tax);
+    $('[data-gst-rows]').innerHTML = t.taxes.map((r) => `<dt>GST ${r.rate}%</dt><dd>${rs(r.tax)}</dd>`).join('');
     $('[data-total]').textContent = rs(t.total);
 
     // Without online payment: send the order on WhatsApp / as an enquiry.
@@ -278,11 +279,12 @@ export async function initCheckout(root: HTMLElement) {
       await a.link(profileFromForm());
       const token = await a.accessToken();
       if (!token) throw new Error('Your sign-in has expired. Please sign in again.');
-      const { callFn, pay } = await import('../lib/pay');
-      const start = await callFn<import('../lib/pay').CheckoutStart>('checkout-cart', token, { lines: readCart(), pincode: pin.value.replace(/\D/g, '') });
+      const [{ pay }, { startOrder, forgetUnpaid }] = await Promise.all([import('../lib/pay'), import('../lib/start-order')]);
+      const start = await startOrder('checkout-cart', token, { lines: readCart(), pincode: pin.value.replace(/\D/g, '') }, $('[data-total]').textContent || '');
       const r = await pay(start, token);
-      if (r.status === 'closed') err(`Order ${start.orderNumber} is saved in My orders. You can pay there when you are ready.`);
+      if (r.status === 'closed') err(`Order ${start.orderNumber} is saved in My orders. Pay now or there later: it stays one order.`);
       else {
+        forgetUnpaid();
         writeCart([]);
         location.href = `/account/?paid=${encodeURIComponent(r.orderNumber)}`;
         return;
@@ -294,6 +296,7 @@ export async function initCheckout(root: HTMLElement) {
   });
 
   // load
+  window.addEventListener('unit-change', render);
   const [c, l] = await Promise.all([catalog(), priceList()]);
   products = c.products;
   shop = l.shop;

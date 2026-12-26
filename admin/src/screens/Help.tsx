@@ -22,7 +22,7 @@ const GROUPS: { title: string; items: Qa[] }[] = [
     items: [
       {
         q: 'How do I work out a box?',
-        a: 'Open Calculator, enter the inner length, width and height in mm, pick the ply and the paper (GSM, BF and price per kg). You get the box weight, bursting strength, cut size, deckle, sheets and paper cost straight away. Then set quantity, overhead, profit and GST to see the price per box and the total.',
+        a: 'Open Calculator, enter the inner length, width and height in inches or mm (use the inch / mm switch in the sidebar, or under More on a phone), pick the ply and the paper (GSM, BF and price per kg). You get the box weight, bursting strength, cut size, deckle, sheets and paper cost straight away. Then set quantity, overhead, profit and GST to see the price per box and the total.',
       },
       {
         q: 'What do the 3D box and its numbers show?',
@@ -60,7 +60,7 @@ const GROUPS: { title: string; items: Qa[] }[] = [
     items: [
       {
         q: 'How do I add paper reels?',
-        a: 'Open More → Paper stock and tap Add reel. Enter BF, GSM, width (mm), weight (kg) and the rate, plus the reel number and supplier. “Save & add another” keeps the grade and supplier, which is quick when several reels arrive together.',
+        a: 'Open More → Paper stock and tap Add reel. Enter BF, GSM, width, weight (kg) and the rate, plus the reel number and supplier. “Save & add another” keeps the grade and supplier, which is quick when several reels arrive together.',
       },
       {
         q: 'Tiles or list?',
@@ -68,7 +68,7 @@ const GROUPS: { title: string; items: Qa[] }[] = [
       },
       {
         q: 'What are common reel sizes?',
-        a: 'In More → App settings → Paper stock → Common reel sizes, add the widths you usually buy (for example 1000, 1200 mm). Switch the list to “By reel size” to see, for each width, the reels in stock, the kg in stock and the kg you have bought. “Purchased …” under a size opens the reel form with that width ready. Set “Reels” to add a batch at once (each with the same weight). The order page also shows the nearest common size that fits the box.',
+        a: 'In More → App settings → Paper stock → Common reel sizes, add the widths you usually buy (for example 39.4 or 47.2 inch, which is 1000 or 1200 mm). Switch the list to “By reel size” to see, for each width, the reels in stock, the kg in stock and the kg you have bought. “Purchased …” under a size opens the reel form with that width ready. Set “Reels” to add a batch at once (each with the same weight). The order page also shows the nearest common size that fits the box.',
       },
       {
         q: 'How does an order use the stock?',

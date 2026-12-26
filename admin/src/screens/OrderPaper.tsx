@@ -1,3 +1,4 @@
+import { lengthsText } from '@honeypackers/box-core/units';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Layers, Undo2 } from 'lucide-react';
 import { useStore } from '../store';
@@ -52,10 +53,10 @@ export function OrderPaper({ order }: { order: Order }) {
                   <div className="min-w-0">
                     <div className="text-[15px] font-semibold">{gradeLabel(n.gsm, n.bf)}</div>
                     <div className="text-[12.5px] text-muted-foreground">
-                      Reel at least {n.minWidth} mm wide
+                      Reel at least {lengthsText([n.minWidth])} wide
                       {(data.settings.reelWidths || []).length > 0 && (() => {
                         const w = nearestWidth(data.settings.reelWidths, n.minWidth);
-                        return w ? ` · common size ${w} mm` : ' · no common size is wide enough';
+                        return w ? ` · common size ${lengthsText([w])}` : ' · no common size is wide enough';
                       })()}
                     </div>
                   </div>
@@ -189,7 +190,7 @@ function IssueSheet({ order, row, onClose }: { order: Order; row: { need: PaperN
       {row && (
         <div className="space-y-3">
           <p className="text-[13px] text-muted-foreground">
-            {order.number} still needs <b className="text-foreground">{kg(row.remaining)}</b> of usable paper, cut at {row.need.minWidth} mm. The kg taken from a wider reel includes the side trim.
+            {order.number} still needs <b className="text-foreground">{kg(row.remaining)}</b> of usable paper, cut at {lengthsText([row.need.minWidth])}. The kg taken from a wider reel includes the side trim.
           </p>
           {choices.length === 0 ? (
             <div className="rounded-xl bg-muted p-4 text-[14px]">
@@ -197,7 +198,7 @@ function IssueSheet({ order, row, onClose }: { order: Order; row: { need: PaperN
                 <Layers size={16} /> No reel can be used
               </div>
               <p className="mt-1 text-muted-foreground">
-                Nothing in stock at {row.need.gsm} GSM, {row.need.bf} BF or higher, at least {row.need.minWidth} mm wide.
+                Nothing in stock at {row.need.gsm} GSM, {row.need.bf} BF or higher, at least {lengthsText([row.need.minWidth])} wide.
               </p>
               <button
                 className="mt-3 font-semibold text-primary"
@@ -225,11 +226,11 @@ function IssueSheet({ order, row, onClose }: { order: Order; row: { need: PaperN
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-[15px] font-semibold">
-                        #{c.reel.number} <span className="font-normal text-muted-foreground">· {c.reel.width} mm</span>
+                        #{c.reel.number} <span className="font-normal text-muted-foreground">· {lengthsText([c.reel.width])}</span>
                         {c.higherBf && <span className="ml-1.5 text-[11.5px] font-semibold text-primary">{c.reel.bf} BF</span>}
                       </div>
                       <div className="text-[12.5px] text-muted-foreground">
-                        {c.trim === 0 ? 'No side trim' : `${c.trim} mm side trim`}
+                        {c.trim === 0 ? 'No side trim' : `${lengthsText([c.trim])} side trim`}
                         {c.reel.supplier ? ` · ${c.reel.supplier}` : ''}
                       </div>
                     </div>

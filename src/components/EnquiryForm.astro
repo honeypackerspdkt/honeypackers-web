@@ -19,7 +19,7 @@ const { subject = 'Website enquiry' } = Astro.props;
     <label class="field"><span>Company <small>(optional)</small></span><input name="company" autocomplete="organization" maxlength="120" /></label>
     <label class="field"><span>Pincode <small>(for delivery)</small></span><input name="pincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" /></label>
   </div>
-  <label class="field"><span>What do you need?</span><textarea name="details" required maxlength="2000" placeholder="Box size (L × W × H in mm), ply, quantity, printing…" data-enquiry-details></textarea></label>
+  <label class="field"><span>What do you need?</span><textarea name="details" required maxlength="2000" placeholder="Box size (L × W × H in inch or mm), ply, quantity, printing…" data-enquiry-details></textarea></label>
   <label class="small" style="display:flex;gap:10px;align-items:flex-start">
     <input type="checkbox" name="consent" value="yes" required style="margin-top:6px" />
     <span>You may contact me about this enquiry by phone or WhatsApp. See the <a href="/privacy/">privacy policy</a>.</span>

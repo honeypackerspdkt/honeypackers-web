@@ -37,9 +37,13 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
     </a>
     <form action="/shop/" method="get" role="search" class="search search--bar">
       <Fragment set:html={icon.search(18)} />
-      <input name="q" type="search" value={q} placeholder="Search boxes: 3 ply, 300×200…" aria-label="Search boxes" />
+      <input name="q" type="search" value={q} placeholder="Search boxes: 3 ply, 8×6×4…" aria-label="Search boxes" />
     </form>
     <div class="shop-header__icons">
+      <div class="units" role="group" aria-label="Show sizes in">
+        <button type="button" data-unit-set="in" aria-pressed="true">inch</button>
+        <button type="button" data-unit-set="mm" aria-pressed="false">mm</button>
+      </div>
       <details class="acct" data-acct>
         <summary class="acct__btn" aria-label="Account">
           <Fragment set:html={icon.user()} />
@@ -105,6 +109,14 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
 </header>
 
 <script>
+  import { setUnit, unit, type Unit } from '../lib/units';
+  // mm / inch switch: every size on the page follows it
+  const unitBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-unit-set]')];
+  const paintUnit = () => unitBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.unitSet === unit())));
+  unitBtns.forEach((b) => b.addEventListener('click', () => b.dataset.unitSet !== unit() && setUnit(b.dataset.unitSet as Unit)));
+  window.addEventListener('unit-change', paintUnit);
+  paintUnit();
+
   import { cachedMe, signOutEverywhere } from '../lib/me';
   // Account menu: greet a signed-in buyer, sign out from any page.
   const acct = document.querySelector<HTMLDetailsElement>('[data-acct]');

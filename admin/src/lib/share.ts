@@ -1,6 +1,7 @@
 import { Share } from '@capacitor/share';
 import { isNative } from './storage';
 import { calcBox, effectiveLayers, layerName, orderTotals, specLabel } from '@honeypackers/box-core/calc';
+import { lengthsText, nameIn, sizeText, unit } from '@honeypackers/box-core/units';
 import { fmtDate, money, num } from './format';
 import type { BoxSpec, Customer, Order, Settings } from './types';
 
@@ -23,14 +24,17 @@ export async function shareText(title: string, text: string): Promise<string | v
   return 'Copied to clipboard';
 }
 
+const both = (mm: number) => (unit() === 'in' ? `${lengthsText([mm])} (${mm} mm)` : `${mm} mm`);
+
 export function boxSpecText(spec: BoxSpec) {
   const r = calcBox(spec);
   const layers = effectiveLayers(spec)
     .map((l, i) => `  ${layerName(i, spec.ply)}: ${l.gsm} GSM / ${l.bf} BF`)
     .join('\n');
   return [
-    `Box: ${specLabel(spec)}`,
-    `Cut size: ${r.cutSize} mm · Deckle: ${r.deckleSize} mm · ${r.sheets} sheet${r.sheets > 1 ? 's' : ''}`,
+    // in inches the exact mm goes along, so nothing is cut to a rounded size
+    `Box: ${unit() === 'in' ? `${sizeText(spec, '×')} = ` : ''}${specLabel(spec)}`,
+    `Cut size: ${both(r.cutSize)} · Deckle: ${both(r.deckleSize)} · ${r.sheets} sheet${r.sheets > 1 ? 's' : ''}`,
     `Weight: ${num(r.weight)} g · BS: ${num(r.bs)}`,
     'Paper:',
     layers,
@@ -40,7 +44,7 @@ export function boxSpecText(spec: BoxSpec) {
 export function orderText(o: Order, c: Customer | undefined, s: Settings) {
   const t = orderTotals(o);
   const cur = s.currency;
-  const lines = o.items.map((it, i) => `${i + 1}. ${it.description}\n   ${num(it.qty, 0)} × ${money(it.rate, cur)} = ${money(it.qty * it.rate, cur)}`);
+  const lines = o.items.map((it, i) => `${i + 1}. ${nameIn(it.description, it.spec)}\n   ${num(it.qty, 0)} × ${money(it.rate, cur)} = ${money(it.qty * it.rate, cur)}`);
   const head = s.businessName ? `*${s.businessName}*\n` : '';
   const kind = o.status === 'quote' ? 'Quotation' : 'Order';
   return [
@@ -51,7 +55,7 @@ export function orderText(o: Order, c: Customer | undefined, s: Settings) {
     '',
     `Subtotal: ${money(t.subtotal, cur)}`,
     o.discount ? `Discount: −${money(o.discount, cur)}` : '',
-    o.taxPct ? `GST ${o.taxPct}%: ${money(t.tax, cur)}` : '',
+    ...t.taxes.map((r) => `GST ${r.rate}%: ${money(r.tax, cur)}`),
     `*Total: ${money(t.total, cur)}*`,
     t.paid ? `Paid: ${money(t.paid, cur)}\nBalance: ${money(t.balance, cur)}` : '',
     o.dueDate ? `Delivery by: ${fmtDate(o.dueDate)}` : '',

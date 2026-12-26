@@ -34,7 +34,7 @@ export const nav: { href: string; label: string; short?: string }[] = [
 /** Printed boxes: the custom size price page with 1-colour printing chosen. Die-cut mailers are priced by quote: the
  *  enquiry form, filled in. (The home page box builder was removed, owner's choice 18 Dec 2026.) */
 export const PRINTED_HREF = '/custom-box/?p=one';
-export const DIECUT_HREF = `/contact/?details=${encodeURIComponent('Die-cut mailer boxes. Inside size (L × W × H in mm): …  Quantity: …  Printing: plain / 1 colour / multicolour')}`;
+export const DIECUT_HREF = `/contact/?details=${encodeURIComponent('Die-cut mailer boxes. Inside size (L × W × H in inch or mm): …  Quantity: …  Printing: plain / 1 colour / multicolour')}`;
 
 export interface ProductLink {
   href: string;

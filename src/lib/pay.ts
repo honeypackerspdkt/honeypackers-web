@@ -43,14 +43,17 @@ export async function callFn<T>(name: string, token: string, body: unknown): Pro
   const out = (await r.json().catch(() => ({}))) as T & { error?: string };
   // 404: the payment server is not running here (plain local preview without Netlify Functions)
   if (r.status === 404 && !out.error) throw new Error('Online payment is not available on this preview. Please pay on the live website.');
-  if (!r.ok && r.status !== 202) throw new Error(out.error || 'Something went wrong. Please try again.');
+  if (!r.ok && r.status !== 202) throw Object.assign(new Error(out.error || 'Something went wrong. Please try again.'), { status: r.status });
   return out;
 }
 
 export type PayResult = { status: 'paid' | 'pending' | 'closed'; orderNumber: string };
 
+/** The payment window's colour: the website's main colour (App settings → Website colours; always dark enough for white text). */
+const themeColor = () => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#8a3404';
+
 /** Opens Razorpay for a prepared order; resolves when paid (or still being confirmed), or closed by the buyer. */
-export async function pay(start: CheckoutStart, token: string, color = '#8a5524'): Promise<PayResult> {
+export async function pay(start: CheckoutStart, token: string): Promise<PayResult> {
   const Razorpay = await loadCheckout();
   return new Promise((resolve, reject) => {
     const rz = new Razorpay({
@@ -62,7 +65,7 @@ export async function pay(start: CheckoutStart, token: string, color = '#8a5524'
       order_id: start.razorpayOrderId,
       prefill: start.prefill,
       notes: start.notes,
-      theme: { color },
+      theme: { color: themeColor() },
       handler: (r: Record<string, string>) => {
         callFn<{ status: 'paid' | 'pending'; orderNumber: string }>('verify-payment', token, r).then(resolve, reject);
       },

@@ -16,6 +16,7 @@ const prints = [
   { id: 'multi', label: 'Multicolour' },
 ];
 const live = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SHOP_ORG_ID);
+import { sizeText } from '../lib/units';
 ---
 
 <Base
@@ -31,7 +32,7 @@ const live = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBL
       <div class="config" data-config data-wa={site.whatsapp} data-name={site.name} data-live={live ? '1' : ''}>
         <form class="config__panel" data-form onsubmit="return false">
           <div class="card form-grid">
-            <h2 style="font-size:1.2rem;margin:0">1. Size (inside, in mm)</h2>
+            <h2 style="font-size:1.2rem;margin:0">1. Size (inside, in <span data-unit-word>mm</span>)</h2>
             <div class="form-grid form-grid--3">
               {(['length', 'width', 'height'] as const).map((k) => (
                 <label class="field">
@@ -93,7 +94,7 @@ const live = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBL
         <aside class="config__aside" aria-live="polite">
           <div class="card box3d" style="padding:12px;scroll-margin-top:140px" id="box3d">
             <svg viewBox={`0 0 ${BOX_W} ${BOX_H}`} role="img" tabindex="0" aria-label={boxLabel(start)} data-box set:html={boxSvgInner(start, defaultView)} />
-            <div class="box3d__caption"><span data-box-caption>{start.length} × {start.width} × {start.height} mm (L × W × H)</span><span>Drag to turn</span></div>
+            <div class="box3d__caption"><span data-box-caption>{sizeText(start)} (L × W × H)</span><span>Drag to turn</span></div>
           </div>
 
           <div class="card" data-result>

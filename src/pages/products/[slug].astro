@@ -4,23 +4,24 @@ import { loadProducts } from '../../lib/products';
 import { liveConfig } from '../../lib/price-list';
 import { productJsonLd, productPageHtml } from '../../lib/product-page';
 import { site } from '../../site';
-import type { Product } from '@honeypackers/box-core/types';
+import { groupProducts, type ProductGroup } from '@honeypackers/box-core/product-groups';
 
-// One page per product known at build time (good for Google); the browser refreshes price and stock.
+// One page per box (its colours and plies are choices on it) known at build time (good for Google); the browser refreshes price and stock.
 export async function getStaticPaths() {
   const { products } = await loadProducts(liveConfig());
-  return products.map((p) => ({ params: { slug: p.slug }, props: { product: p } }));
+  return groupProducts(products).map((g) => ({ params: { slug: g.slug }, props: { group: g } }));
 }
-const { product } = Astro.props as { product: Product };
-const url = new URL(`/products/${product.slug}/`, site.url).href;
+const { group } = Astro.props as { group: ProductGroup };
+const plies = [...new Set(group.variants.map((v) => v.ply))].join(' / ');
+const url = new URL(`/products/${group.slug}/`, site.url).href;
 ---
 
 <Base
-  title={product.name}
-  description={`${product.name}: ${product.ply} ply corrugated box in packs. Price per box, strength (BS), weight and delivery. GST invoice included.`}
-  jsonLd={productJsonLd(product, url, site.name)}
+  title={group.name}
+  description={`${group.name}: ${plies} ply corrugated box in packs. Price per box, board, weight and delivery. GST invoice included.`}
+  jsonLd={productJsonLd(group, url, site.name)}
 >
-  <div class="container" data-product-root data-slug={product.slug} set:html={productPageHtml(product)} />
+  <div class="container" data-product-root data-slug={group.slug} set:html={productPageHtml(group, group.variants[0])} />
 </Base>
 
 <script>

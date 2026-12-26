@@ -1,3 +1,5 @@
+import { lengthsText, mmInText } from '@honeypackers/box-core/units';
+import { SizeInput } from '../unit';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Layers, MapPin, Plus, Trash2 } from 'lucide-react';
 import { layerName } from '@honeypackers/box-core/calc';
@@ -202,10 +204,10 @@ export function WebPrices() {
                     <NumInput value={rules.limits.maxQty ?? 0} onValue={(maxQty) => setRules({ limits: { ...rules.limits, maxQty: Math.floor(maxQty) } })} suffix="pcs" />
                   </Field>
                   <Field label="Max deckle" hint="W + H + allowance">
-                    <NumInput value={rules.limits.maxDeckle} onValue={(maxDeckle) => setRules({ limits: { ...rules.limits, maxDeckle } })} suffix="mm" />
+                    <SizeInput value={rules.limits.maxDeckle} onValue={(maxDeckle) => setRules({ limits: { ...rules.limits, maxDeckle } })} />
                   </Field>
                   <Field label="Max cut size" hint="Per sheet">
-                    <NumInput value={rules.limits.maxCut} onValue={(maxCut) => setRules({ limits: { ...rules.limits, maxCut } })} suffix="mm" />
+                    <SizeInput value={rules.limits.maxCut} onValue={(maxCut) => setRules({ limits: { ...rules.limits, maxCut } })} />
                   </Field>
                 </div>
                 <p className="mt-3 text-[12.5px] text-muted-foreground">0 = no limit. Bigger boxes are sent to "ask for a quote".</p>
@@ -407,7 +409,7 @@ function Preview({ web, cur }: { web: WebShop; cur: string }) {
         <div className="grid grid-cols-3 gap-3">
           {(['length', 'width', 'height'] as const).map((k) => (
             <Field key={k} label={k === 'length' ? 'Length' : k === 'width' ? 'Width' : 'Height'}>
-              <NumInput value={size[k]} onValue={(v) => setSize({ ...size, [k]: v })} suffix="mm" />
+              <SizeInput value={size[k]} onValue={(mm) => setSize({ ...size, [k]: mm })} />
             </Field>
           ))}
         </div>
@@ -427,11 +429,11 @@ function Preview({ web, cur }: { web: WebShop; cur: string }) {
           </Field>
         </div>
 
-        {first && !first.ok && <p className="mt-4 rounded-xl bg-warn/10 p-3 text-[13.5px]">{first.message}</p>}
+        {first && !first.ok && <p className="mt-4 rounded-xl bg-warn/10 p-3 text-[13.5px]">{mmInText(first.message)}</p>}
         {first?.ok && (
           <>
             <p className="mt-4 text-[12.5px] text-muted-foreground">
-              BS {first.box.bs} kg/cm² · {first.box.weight} g per box · deckle {first.box.deckleSize} mm · cut {first.box.cutSize} mm{first.box.sheets > 1 ? ' × 2 sheets' : ''}
+              BS {first.box.bs} kg/cm² · {first.box.weight} g per box · deckle {lengthsText([first.box.deckleSize])} · cut {lengthsText([first.box.cutSize])}{first.box.sheets > 1 ? ' × 2 sheets' : ''}
             </p>
             <div className="mt-3 overflow-hidden rounded-xl border border-border/60">
               {table.map((r) => (

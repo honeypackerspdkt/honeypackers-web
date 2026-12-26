@@ -20,6 +20,7 @@ import { icon } from '../lib/icons';
   import { priceCart } from '@honeypackers/box-core/pricing';
   import { cartCount, readCart, writeCart } from '../lib/products';
   import { catalog } from '../lib/catalog';
+  import { nameIn } from '../lib/units';
   import { icon } from '../lib/icons';
 
   const drawer = document.querySelector<HTMLDialogElement>('[data-cart-drawer]')!;
@@ -50,7 +51,7 @@ import { icon } from '../lib/icons';
       c.lines
         .map(
           (l) => `<div class="mini-line">
-            <div><strong>${esc(l.product.name)}</strong><span class="small muted">Pack of ${l.pack.qty} · ${rs(l.pack.price)}</span></div>
+            <div><strong>${esc(nameIn(l.product.name, l.product.spec))}</strong><span class="small muted">Pack of ${l.pack.qty} · ${rs(l.pack.price)}</span></div>
             <div class="qty" aria-label="Packs">
               <button type="button" data-step="-1" data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}" aria-label="One pack less">${icon.minus(16)}</button>
               <span>${l.count}</span>
@@ -84,6 +85,7 @@ import { icon } from '../lib/icons';
     badge();
     if (drawer.open) void render();
   });
+  window.addEventListener('unit-change', () => drawer.open && void render());
   window.addEventListener('storage', (e) => e.key === 'hp-cart' && badge());
   badge();
   // Pages ask for the cart to open after "Add to cart".

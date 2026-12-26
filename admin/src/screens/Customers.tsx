@@ -1,8 +1,9 @@
+import { nameIn, specText } from '@honeypackers/box-core/units';
 import { useMemo, useState } from 'react';
 import { Box, MessageCircle, Pencil, Phone, Trash2, UserPlus, Users } from 'lucide-react';
 import { useStore } from '../store';
 import { useNav } from '../nav';
-import { orderTotals, specLabel } from '@honeypackers/box-core/calc';
+import { orderTotals } from '@honeypackers/box-core/calc';
 import { fmtDate, initials, money, money0, telHref, waHref } from '../lib/format';
 import { GST_STATES, stateFromGstin } from '@honeypackers/box-core/gst';
 import type { Customer } from '../lib/types';
@@ -248,7 +249,7 @@ export function CustomerDetail({ id }: { id: string }) {
           ) : (
             <List>
               {boxes.map((b) => (
-                <Row key={b.id} onClick={() => nav.push({ name: 'box', id: b.id })} icon={<Box size={20} className="text-primary" />} title={b.name} sub={specLabel(b.spec)} />
+                <Row key={b.id} onClick={() => nav.push({ name: 'box', id: b.id })} icon={<Box size={20} className="text-primary" />} title={nameIn(b.name, b.spec)} sub={specText(b.spec)} />
               ))}
             </List>
           )}

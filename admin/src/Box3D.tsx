@@ -15,6 +15,7 @@ import {
   project,
   type View,
 } from "@honeypackers/box-core/box3d";
+import { inchesOf, sizeText, unit as shownUnit } from "@honeypackers/box-core/units";
 import { num } from "./lib/format";
 import type { LiveCarton } from "./lib/carton3d";
 
@@ -56,12 +57,13 @@ export function Box3D({
   length,
   width,
   height,
-  unit = "mm",
+  inch,
 }: {
   length: number;
   width: number;
   height: number;
-  unit?: string;
+  /** The size as sold in inches, when it has one. */
+  inch?: [number, number, number];
 }) {
   const [view, setView] = useState<View>(defaultView);
   const [spin, setSpin] = useState(false);
@@ -160,7 +162,10 @@ export function Box3D({
   };
 
   const { pr, dim } = scene;
-  const values = [length, height, width];
+  const size = { length, width, height, inch };
+  const inches = shownUnit() === "in";
+  const [l0, w0, h0] = inches ? inchesOf(size) : [length, width, height];
+  const values = [l0, h0, w0];
   const faces = pr.faces.filter((f) => f.visible);
   const hidden = pr.edges.filter((e) => e.hidden);
   const outline = (idx: number[]) =>
@@ -186,9 +191,7 @@ export function Box3D({
           aria-label={
             empty
               ? "3D box preview. Enter length, width and height."
-              : `3D box ${num(length)} by ${num(width)} by ${num(
-                  height
-                )} ${unit}. Drag or use arrow keys to rotate.`
+              : `3D box ${sizeText(size, " by ")}. Drag or use arrow keys to rotate.`
           }
           onPointerDown={down}
           onPointerMove={move}
@@ -318,6 +321,7 @@ export function Box3D({
                     }}
                   >
                     {AXIS_NAMES[l.axis]} {num(values[l.axis])}
+                    {inches ? "″" : ""}
                   </text>
                 </g>
               ) : null
@@ -354,9 +358,9 @@ export function Box3D({
       <div className="tnum flex items-center justify-between gap-2 border-t border-border/60 px-4 py-2.5 text-[12.5px] text-muted-foreground">
         <span>
           <b className="text-foreground">
-            {empty ? "—" : `${num(length)} × ${num(width)} × ${num(height)}`}
+            {empty ? "—" : sizeText(size)}
           </b>{" "}
-          {unit} (L × W × H, inside)
+          (L × W × H, inside)
         </span>
         <span className="shrink-0">Drag to rotate</span>
       </div>

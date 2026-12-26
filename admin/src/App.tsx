@@ -23,6 +23,7 @@ import { BoxStock, BoxStockItem } from './screens/BoxStock';
 import { Help } from './screens/Help';
 import { Backup } from './screens/Backup';
 import { DesktopNav } from './DesktopNav';
+import { useUnit } from './unit';
 import { AdminGate } from './AdminGate';
 
 const TABS: (BottomNavItem & { key: Tab })[] = [
@@ -118,6 +119,7 @@ function renderTab(t: Tab) {
 function Shell() {
   const { ready, data, toastMsg, cloudStatus } = useStore();
   const { role } = usePerms();
+  useUnit(); // the inch / mm switch redraws every page
   const allowed = tabsFor(role);
   useEffect(() => {
     if (toastMsg) toast(toastMsg);

@@ -1,3 +1,4 @@
+import { nameIn } from '../lib/units';
 import type { Customer, Order } from '@honeypackers/box-core/types';
 import { invoiceCompany, mobile10, orderView, reorderLink, reorderText } from '../lib/account';
 import * as api from '../lib/account-api';
@@ -178,7 +179,7 @@ export async function initAccount(root: HTMLElement) {
         const lines = o.items
           .map((i) => {
             const link = reorderLink(i);
-            return `<li>${esc(i.description)} <span class="muted">× ${i.qty.toLocaleString('en-IN')}</span>${link ? ` · <a href="${link}">price again</a>` : ''}</li>`;
+            return `<li>${esc(nameIn(i.description, i.spec))} <span class="muted">× ${i.qty.toLocaleString('en-IN')}</span>${link ? ` · <a href="${link}">price again</a>` : ''}</li>`;
           })
           .join('');
         const waText = encodeURIComponent(reorderText(o, root.dataset.name || '', me?.name || ''));

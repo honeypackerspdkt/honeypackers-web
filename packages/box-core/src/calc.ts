@@ -1,3 +1,4 @@
+import { byRate } from './gst';
 import type { BoxResult, BoxSpec, Order, PaperLayer, Ply, Pricing } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -125,14 +126,22 @@ export function estimate(paperCost: number, pricing: Pricing, qty: number): Esti
   };
 }
 
+/** GST % of an order line: its own rate, else the order's. */
+export const itemTaxPct = (it: { taxPct?: number }, o: { taxPct: number }): number => it.taxPct ?? (o.taxPct || 0);
+
 export function orderTotals(o: Order) {
   const subtotal = o.items.reduce((s, it) => s + (it.qty || 0) * (it.rate || 0), 0);
   const afterDiscount = Math.max(0, subtotal - (o.discount || 0));
-  const tax = afterDiscount * ((o.taxPct || 0) / 100);
+  // GST per rate; a discount is spread in proportion to value
+  const left = subtotal ? afterDiscount / subtotal : 0;
+  const taxes = byRate(o.items.map((it) => ({ rate: itemTaxPct(it, o), amount: (it.qty || 0) * (it.rate || 0) })))
+    .filter((r) => r.rate > 0 && r.amount !== 0)
+    .map((r) => ({ rate: r.rate, taxable: r.amount * left, tax: (r.amount * left * r.rate) / 100 }));
+  const tax = taxes.reduce((n, r) => n + r.tax, 0);
   const total = afterDiscount + tax;
   const paid = o.payments.reduce((s, p) => s + (p.amount || 0), 0);
   const balance = o.status === 'cancelled' ? 0 : total - paid;
-  return { subtotal, afterDiscount, tax, total, paid, balance };
+  return { subtotal, afterDiscount, tax, taxes, total, paid, balance };
 }
 
 export function specLabel(s: BoxSpec): string {

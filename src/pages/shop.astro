@@ -3,11 +3,14 @@ import Base from '../layouts/Base.astro';
 import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
-import { productHref } from '../lib/catalog';
+import { groupHref } from '../lib/catalog';
+import { BOX_KINDS, groupProducts } from '@honeypackers/box-core/product-groups';
 import { icon } from '../lib/icons';
 
 const { products, source } = await loadProducts(liveConfig());
-const built = new Set(products.map((p) => p.slug));
+const groups = groupProducts(products);
+const built = new Set(groups.map((g) => g.slug));
+const kinds = BOX_KINDS.filter((k) => groups.some((g) => g.kind === k.id));
 const plies = [...new Set(products.map((p) => p.ply))].sort();
 ---
 
@@ -16,10 +19,14 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
     <div class="shop-head">
       <div>
         <h1>Shop boxes</h1>
-        <p class="muted" style="margin:4px 0 0" data-count>{products.length} ready sizes · need another size? <a href="/custom-box/">Custom size</a></p>
+        <p class="muted" style="margin:4px 0 0" ><span data-count>{groups.length}</span> ready sizes · need another size? <a href="/custom-box/">Custom size</a></p>
       </div>
     </div>
     {source === 'sample' && <p class="notice" data-sample-note>These are <strong>sample products and prices</strong> while our shop is being set up.</p>}
+    <div class="chips shop-kinds" role="radiogroup" aria-label="Box type" data-kind hidden={kinds.length < 2}>
+      <label><input type="radio" name="kind" value="" checked /><span>All boxes</span></label>
+      {BOX_KINDS.map((k) => <label hidden={!kinds.includes(k)}><input type="radio" name="kind" value={k.id} /><span>{k.label}</span></label>)}
+    </div>
     <div class="toolbar">
       <div class="chips" role="radiogroup" aria-label="Filter by ply" data-ply>
         <label><input type="radio" name="ply" value="" checked /><span>All</span></label>
@@ -34,15 +41,17 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
       </select>
       <label class="search"><Fragment set:html={icon.search(18)} /><input type="search" data-q placeholder="Search size or name" aria-label="Search boxes" /></label>
     </div>
-    <div class="tiles" data-tiles set:html={products.map((p) => productTile(p, productHref(p, built))).join('')} />
+    <div class="tiles" data-tiles set:html={groups.map((g) => productTile(g, groupHref(g, built))).join('')} />
     <p class="card" data-none hidden>No boxes match. <a href="/custom-box/">Price any size</a> instead.</p>
     {plies.length === 0 && <p class="card">No ready sizes online right now. <a href="/custom-box/">Price your box</a> or <a href="/contact/">send an enquiry</a>.</p>}
   </section>
 </Base>
 
 <script>
+  import { boxKind, colourOf, groupProducts, type ProductGroup } from '@honeypackers/box-core/product-groups';
   import type { Product } from '@honeypackers/box-core/types';
-  import { catalog, fromPrice, productHref } from '../lib/catalog';
+  import { inchesOf } from '../lib/units';
+  import { catalog, fromPrice, groupHref } from '../lib/catalog';
   import { productTile } from '../lib/product-card';
   import { wireTiles } from '../lib/add-to-cart';
 
@@ -51,7 +60,7 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
   const built = new Set<string>(JSON.parse(root.dataset.built || '[]'));
   const sortSel = root.querySelector<HTMLSelectElement>('[data-sort]')!;
   const qInput = root.querySelector<HTMLInputElement>('[data-q]')!;
-  let products: Product[] = [];
+  let groups: ProductGroup[] = [];
 
   const params = new URLSearchParams(location.search);
   qInput.value = params.get('q') || '';
@@ -60,10 +69,13 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
   const plyInput = root.querySelector<HTMLInputElement>(`[data-ply] input[value="${CSS.escape(ply)}"]`);
   if (plyInput) plyInput.checked = true;
 
+  const kindInput = root.querySelector<HTMLInputElement>(`[data-kind] input[value="${CSS.escape(params.get('kind') || '')}"]`);
+  if (kindInput) kindInput.checked = true;
+
   const volume = (p: Product) => p.spec.length * p.spec.width * p.spec.height;
   const matches = (p: Product, q: string) => {
     if (!q) return true;
-    const hay = `${p.name} ${p.description} ${p.ply} ply ${p.spec.length}x${p.spec.width}x${p.spec.height} ${p.spec.length}×${p.spec.width}×${p.spec.height}`.toLowerCase();
+    const hay = `${p.name} ${p.description} ${boxKind(p.spec.kind)?.label ?? ''} ${p.spec.colour ? colourOf(p) : ''} ${p.ply} ply ${p.spec.length}x${p.spec.width}x${p.spec.height} ${p.spec.length}×${p.spec.width}×${p.spec.height} ${inchesOf(p.spec).join('x')} inch`.toLowerCase();
     return q.toLowerCase().replace(/×/g, 'x').split(/\s+/).every((w) => hay.replace(/×/g, 'x').includes(w));
   };
 
@@ -71,26 +83,36 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
     const q = qInput.value.trim();
     const plyV = root.querySelector<HTMLInputElement>('[data-ply] input:checked')?.value || '';
     const sort = sortSel.value;
-    let list = products.filter((p) => (!plyV || String(p.ply) === plyV) && matches(p, q));
-    if (sort === 'price-asc') list = [...list].sort((a, b) => fromPrice(a) - fromPrice(b));
-    if (sort === 'price-desc') list = [...list].sort((a, b) => fromPrice(b) - fromPrice(a));
-    if (sort === 'size-asc') list = [...list].sort((a, b) => volume(a) - volume(b));
-    if (sort === 'size-desc') list = [...list].sort((a, b) => volume(b) - volume(a));
-    tiles.innerHTML = list.map((p) => productTile(p, productHref(p, built))).join('');
-    root.querySelector<HTMLElement>('[data-none]')!.hidden = list.length > 0 || products.length === 0;
+    const kind = root.querySelector<HTMLInputElement>('[data-kind] input:checked')?.value || '';
+    // a box stays when at least one of its versions matches; the tile prices and opens the matching ones
+    const list = groups.filter((g) => !kind || g.kind === kind).map((g) => ({ g, vs: g.variants.filter((p) => (!plyV || String(p.ply) === plyV) && matches(p, q)) })).filter((x) => x.vs.length > 0);
+    const low = (x: { vs: Product[] }) => Math.min(...x.vs.map(fromPrice));
+    if (sort === 'price-asc') list.sort((a, b) => low(a) - low(b));
+    if (sort === 'price-desc') list.sort((a, b) => low(b) - low(a));
+    if (sort === 'size-asc') list.sort((a, b) => volume(a.vs[0]) - volume(b.vs[0]));
+    if (sort === 'size-desc') list.sort((a, b) => volume(b.vs[0]) - volume(a.vs[0]));
+    tiles.innerHTML = list.map(({ g, vs }) => productTile(g, groupHref(g, built, vs[0]), { versions: vs })).join('');
+    root.querySelector<HTMLElement>('[data-none]')!.hidden = list.length > 0 || groups.length === 0;
     const u = new URLSearchParams();
     if (q) u.set('q', q);
+    if (kind) u.set('kind', kind);
     if (plyV) u.set('ply', plyV);
     if (sort) u.set('sort', sort);
     history.replaceState(null, '', `${location.pathname}${u.size ? `?${u}` : ''}`);
   }
 
   root.querySelector('[data-ply]')!.addEventListener('change', render);
+  root.querySelector('[data-kind]')!.addEventListener('change', render);
+  window.addEventListener('unit-change', () => groups.length && render());
   sortSel.addEventListener('change', render);
   qInput.addEventListener('input', render);
   wireTiles(tiles);
   void catalog().then((r) => {
-    products = r.products;
+    groups = groupProducts(r.products);
+    root.querySelector('[data-count]')!.textContent = String(groups.length);
+    const here = new Set(groups.map((g) => g.kind).filter(Boolean));
+    root.querySelector<HTMLElement>('[data-kind]')!.hidden = here.size < 2;
+    root.querySelectorAll<HTMLInputElement>('[data-kind] input').forEach((i) => (i.parentElement!.hidden = Boolean(i.value) && !here.has(i.value)));
     if (r.source === 'live') root.querySelector('[data-sample-note]')?.remove();
     render();
   });

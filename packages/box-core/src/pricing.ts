@@ -1,4 +1,5 @@
 import { calcBox, emptyLayers } from './calc';
+import { byRate, shareByRate, type RateAmount } from './gst';
 import type { BoxResult, BoxSpec, Ply, Product, ProductPack } from './types';
 
 /**
@@ -11,7 +12,8 @@ import type { BoxResult, BoxSpec, Ply, Product, ProductPack } from './types';
  *   printing   = colours × ₹/colour/box + plate charge × colours / qty
  *   base       = paper + conversion + printing
  *   unit price = base × (1 + margin % of the quantity slab), rounded to paise
- *   GST        = on goods (and delivery, composite supply) at taxPct, 5% for HSN 4819
+ *   GST        = on goods (and delivery, composite supply) at taxPct, 5% for HSN 4819; ready-made products carry
+ *                their own rate (cartTotals: per rate, delivery shared in proportion to value)
  */
 
 export interface PaperRate {
@@ -210,6 +212,32 @@ export function checkoutTotals(goodsAmount: number, delivery: number, taxPct: nu
   return { goods: round2(goodsAmount), delivery: round2(delivery), taxable, tax, total: round2(taxable + tax) };
 }
 
+export interface CartTotals {
+  goods: number;
+  delivery: number;
+  taxable: number;
+  /** GST per rate, lowest first (goods + their share of delivery). */
+  taxes: { rate: number; taxable: number; tax: number }[];
+  /** Delivery shared over the goods' rates, one order line each. */
+  deliveryParts: RateAmount[];
+  tax: number;
+  total: number;
+}
+
+/** Totals of a cart whose boxes can have different GST rates (e.g. brown 5%, white 18%). */
+export function cartTotals(lines: Pick<PricedCartLine, 'product' | 'amount'>[], delivery: number): CartTotals {
+  const goodsRows = lines.map((l) => ({ rate: l.product.taxPct, amount: l.amount }));
+  const deliveryParts = shareByRate(round2(delivery), goodsRows);
+  const taxes = byRate([...goodsRows, ...deliveryParts]).map((r) => {
+    const taxable = round2(r.amount);
+    return { rate: r.rate, taxable, tax: round2((taxable * r.rate) / 100) };
+  });
+  const goods = round2(goodsRows.reduce((n, r) => n + r.amount, 0));
+  const taxable = round2(goods + delivery);
+  const tax = round2(taxes.reduce((n, r) => n + r.tax, 0));
+  return { goods, delivery: round2(delivery), taxable, taxes, deliveryParts, tax, total: round2(taxable + tax) };
+}
+
 /** Amount to pay now for a given advance % (100 = full payment upfront). */
 export const advanceAmount = (total: number, advancePct: number) => round2((total * Math.min(100, Math.max(0, advancePct))) / 100);
 
@@ -329,7 +357,7 @@ export interface PricedCartLine {
 
 export interface PricedCart {
   lines: PricedCartLine[];
-  /** Lines that could not be priced (product gone / switched off, pack removed, silly count). Not enough stock is fine: made to order. */
+  /** Lines that could not be priced (product gone / switched off / marked out of stock, pack removed, silly count). Not enough stock is fine: made to order. */
   problems: { productId: string; message: string }[];
   goods: number;
   weightKg: number;
@@ -347,6 +375,10 @@ export function priceCart(cart: CartLine[], products: Product[]): PricedCart {
     const product = products.find((p) => p.id === c.productId && p.active);
     if (!product) {
       problems.push({ productId: c.productId, message: 'This box is no longer sold online.' });
+      continue;
+    }
+    if (product.spec.soldOut) {
+      problems.push({ productId: c.productId, message: `${product.name} is out of stock. Please remove it to continue.` });
       continue;
     }
     const pack = product.packs.find((p) => p.qty === Number(c.packQty) && p.price > 0);

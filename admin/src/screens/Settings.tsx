@@ -1,3 +1,5 @@
+import { lengthsText, toMm, unit } from '@honeypackers/box-core/units';
+import { UnitSwitch } from '../unit';
 import { useEffect, useRef, useState, type ChangeEvent, type ComponentType, type ReactNode } from 'react';
 import { Building2, Calculator, ChevronRight, CircleHelp, DatabaseBackup, FileText, Globe, ImagePlus, Layers, ListChecks, Palette, Plus, Trash2, X } from 'lucide-react';
 import { usePerms, useStore } from '../store';
@@ -85,7 +87,7 @@ function Panel({ desc, children }: { desc?: string; children: ReactNode }) {
 }
 
 /** Add / remove values shown as chips. Changes apply immediately. */
-function ChipList({ values, onAdd, onRemove, placeholder, numeric, suffix, label }: { values: string[]; onAdd: (v: string) => void; onRemove: (v: string) => void; placeholder: string; numeric?: boolean; suffix?: string; label: string }) {
+function ChipList({ show = (v) => v, values, onAdd, onRemove, placeholder, numeric, suffix, label }: { /** How a value is written on its chip. */ show?: (v: string) => string; values: string[]; onAdd: (v: string) => void; onRemove: (v: string) => void; placeholder: string; numeric?: boolean; suffix?: string; label: string }) {
   const [text, setText] = useState('');
   const add = () => {
     const v = text.trim();
@@ -99,9 +101,9 @@ function ChipList({ values, onAdd, onRemove, placeholder, numeric, suffix, label
         <div className="flex flex-wrap gap-2">
           {values.map((v) => (
             <span key={v} className="inline-flex items-center gap-1 rounded-full bg-primary/12 py-1 pl-3 pr-1 text-[14px] font-semibold text-primary">
-              {v}
+              {show(v)}
               {suffix ? ` ${suffix}` : ''}
-              <button type="button" aria-label={`Remove ${v}`} className="grid h-6 w-6 place-items-center rounded-full active:bg-primary/20" onClick={() => onRemove(v)}>
+              <button type="button" aria-label={`Remove ${show(v)}`} className="grid h-6 w-6 place-items-center rounded-full active:bg-primary/20" onClick={() => onRemove(v)}>
                 <X size={14} />
               </button>
             </span>
@@ -112,7 +114,7 @@ function ChipList({ values, onAdd, onRemove, placeholder, numeric, suffix, label
         <input
           className="input flex-1"
           aria-label={label}
-          inputMode={numeric ? 'numeric' : 'text'}
+          inputMode={numeric ? 'decimal' : 'text'}
           placeholder={placeholder}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -391,13 +393,13 @@ export function SettingsPage({ section }: { section?: string }) {
                 <span className="label">Common reel sizes</span>
                 <p className="mb-3 text-[12.5px] text-muted-foreground">The widths you usually buy. Offered when you add a reel; “By reel size” in Paper stock shows what you hold and bought at each.</p>
                 <ChipList
-                  label="New reel size in mm"
+                  label={`New reel size in ${unit() === 'in' ? 'inches' : 'mm'}`}
+                  show={(v) => lengthsText([Number(v)])}
                   values={widths.map(String)}
-                  suffix="mm"
                   numeric
-                  placeholder="e.g. 1200"
+                  placeholder={unit() === 'in' ? 'e.g. 48' : 'e.g. 1200'}
                   onAdd={(v) => {
-                    const w = Math.round(Number(v));
+                    const w = unit() === 'in' ? toMm(Number(v)) : Math.round(Number(v));
                     if (w > 0 && !widths.includes(w)) updateSettings({ reelWidths: [...widths, w].sort((a, b) => a - b) });
                   }}
                   onRemove={(v) => updateSettings({ reelWidths: widths.filter((w) => String(w) !== v) })}
@@ -480,6 +482,11 @@ export function SettingsPage({ section }: { section?: string }) {
                   { value: 'dark', label: 'Dark' },
                 ]}
               />
+              <div>
+                <span className="label">Show sizes in</span>
+                <UnitSwitch />
+                <p className="mt-1 text-[12px] text-muted-foreground">For this device only. Sizes are always saved in mm.</p>
+              </div>
               <List>
                 <Row onClick={() => nav.push({ name: 'help' })} icon={<CircleHelp size={20} className="text-primary" />} title="Help & FAQ" sub="Answers, backup tips and privacy" />
               </List>

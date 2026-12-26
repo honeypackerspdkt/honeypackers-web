@@ -1,8 +1,11 @@
+import { nameIn, sizeSearch, sizeText } from '@honeypackers/box-core/units';
+import { SizeInput, withSide } from '../unit';
 import { useMemo, useState } from 'react';
 import { Package, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { calcBox } from '@honeypackers/box-core/calc';
 import { gradeLabel, priceCustomBox, productSlug, specForGrade } from '@honeypackers/box-core/pricing';
-import type { ProductPack } from '@honeypackers/box-core/types';
+import { BOX_KINDS, boxKind, colourLabel, colourOf, variantName } from '@honeypackers/box-core/product-groups';
+import type { BoxSpec, BoxColour, ProductPack } from '@honeypackers/box-core/types';
 import { useStore, usePerms } from '../store';
 import { useNav } from '../nav';
 import { money, num } from '../lib/format';
@@ -11,6 +14,9 @@ import { AlertBox, Chips, ListPage, NoMatch, StatCards, Tile, TileGrid, Toolbar,
 import { perBoxPrice } from '../lib/box-stock';
 
 const packsLabel = (packs: ProductPack[], cur: string) => packs.map((k) => `${k.qty} for ${money(k.price, cur)}`).join(' · ') || 'No packs yet';
+
+/** Board choice that leaves the product's own paper as it is. */
+const KEEP = 'keep';
 
 /** More → Products: standard boxes sold in packs on honeypackers.in. */
 export function ProductsList() {
@@ -23,11 +29,11 @@ export function ProductsList() {
   const all = [...data.products].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
   const plies = [...new Set(all.map((p) => p.ply))].sort((a, b) => a - b);
   const s = q.trim().toLowerCase();
-  const list = all.filter((p) => (ply === 'all' || String(p.ply) === ply) && (!s || [p.name, p.description, p.slug].some((x) => x?.toLowerCase().includes(s))));
+  const list = all.filter((p) => (ply === 'all' || String(p.ply) === ply) && (!s || [p.name, sizeSearch(p.spec), p.description, p.slug, boxKind(p.spec.kind)?.label, p.spec.colour].some((x) => x?.toLowerCase().includes(s))));
   const hidden = all.filter((p) => !p.active);
   const noPrice = all.filter((p) => p.active && !p.packs.some((k) => k.price > 0));
   const add = { label: 'Add product', onClick: () => nav.push({ name: 'product' }) };
-  const size = (p: (typeof all)[number]) => `${num(p.spec.length, 0)}×${num(p.spec.width, 0)}×${num(p.spec.height, 0)} mm`;
+  const size = (p: (typeof all)[number]) => sizeText(p.spec, '×');
 
   return (
     <ListPage title="Products" subtitle="Standard boxes sold in packs online" back add={all.length > 0 && add}>
@@ -53,7 +59,7 @@ export function ProductsList() {
               { label: 'Kept in stock', value: String(all.filter((p) => p.stockQty != null).length) },
             ]}
           />
-          <AlertBox title="Not for sale yet" lines={noPrice.map((p) => <><b>{p.name}</b>: add a pack price</>)} />
+          <AlertBox title="Not for sale yet" lines={noPrice.map((p) => <><b>{nameIn(p.name, p.spec)}</b>: add a pack price</>)} />
           <Toolbar search={<SearchBox value={q} onChange={setQ} placeholder="Search size or name…" />} layout={layout} onLayout={setLayout}>
             <Chips value={ply} onChange={setPly} options={[{ value: 'all', label: 'All', count: all.length }, ...plies.map((x) => ({ value: String(x), label: `${x} ply`, count: all.filter((p) => p.ply === x).length }))]} />
           </Toolbar>
@@ -68,11 +74,11 @@ export function ProductsList() {
                     key={p.id}
                     onClick={() => nav.push({ name: 'product', id: p.id })}
                     badge={size(p)}
-                    flag={!p.active ? 'Hidden' : p.stockQty != null ? (p.stockQty > 0 ? 'In stock' : 'Out') : undefined}
-                    flagTone={!p.active ? 'muted' : p.stockQty != null && p.stockQty <= 0 ? 'bad' : 'good'}
+                    flag={!p.active ? 'Hidden' : p.spec.soldOut ? 'Out of stock' : p.stockQty != null ? (p.stockQty > 0 ? 'In stock' : 'Out') : undefined}
+                    flagTone={!p.active ? 'muted' : p.spec.soldOut || (p.stockQty != null && p.stockQty <= 0) ? 'bad' : 'good'}
                     big={per > 0 ? money(per, cur) : '—'}
                     unit="/ box"
-                    left={`${p.ply} ply`}
+                    left={`${p.ply} ply${p.spec.colour ? ` · ${colourLabel(colourOf(p))}` : ''}`}
                     right={p.stockQty != null ? `${num(Math.max(0, p.stockQty), 0)} pcs` : 'made to order'}
                     caption={packsLabel(p.packs, cur)}
                     dim={!p.active}
@@ -87,7 +93,7 @@ export function ProductsList() {
                   key={p.id}
                   onClick={() => nav.push({ name: 'product', id: p.id })}
                   icon={<Package size={20} className={p.active ? 'text-primary' : 'text-muted-foreground'} />}
-                  title={<span className={p.active ? '' : 'text-muted-foreground'}>{p.name}{!p.active && ' (hidden)'}</span>}
+                  title={<span className={p.active ? '' : 'text-muted-foreground'}>{nameIn(p.name, p.spec)}{!p.active && ' (hidden)'}</span>}
                   sub={`${packsLabel(p.packs, cur)}${p.stockQty != null ? ` · ${p.stockQty} in stock` : ''}`}
                 />
               ))}
@@ -107,9 +113,14 @@ export function ProductEdit({ id }: { id?: string }) {
   const rules = data.web.rules;
   const existing = id ? data.products.find((x) => x.id === id) : undefined;
 
-  const [size, setSize] = useState({ length: existing?.spec.length || 0, width: existing?.spec.width || 0, height: existing?.spec.height || 0 });
-  const startGrade = rules.grades.find((g) => existing && g.ply === existing.ply && g.layers.every((l, i) => existing.spec.layers[i]?.gsm === l.gsm && existing.spec.layers[i]?.bf === l.bf))?.id ?? rules.grades[0]?.id ?? '';
+  const [size, setSize] = useState<Pick<BoxSpec, 'length' | 'width' | 'height' | 'inch'>>({ length: existing?.spec.length || 0, width: existing?.spec.width || 0, height: existing?.spec.height || 0, inch: existing?.spec.inch });
+  const matched = rules.grades.find((g) => existing && g.ply === existing.ply && g.layers.every((l, i) => existing.spec.layers[i]?.gsm === l.gsm && existing.spec.layers[i]?.bf === l.bf))?.id;
+  // a board that is not one of the price-list grades stays as it is until another grade is chosen
+  const startGrade = matched ?? (existing ? KEEP : rules.grades[0]?.id ?? '');
   const [gradeId, setGradeId] = useState(startGrade);
+  const [kind, setKind] = useState(existing?.spec.kind || '');
+  const [colour, setColour] = useState<BoxColour>(existing ? colourOf(existing) : 'brown');
+  const [taxPct, setTaxPct] = useState(existing?.taxPct ?? data.settings.defaults.taxPct);
   const [name, setName] = useState(existing?.name || '');
   const [description, setDescription] = useState(existing?.description || '');
   const [packs, setPacks] = useState<ProductPack[]>(existing?.packs.length ? existing.packs : [{ qty: 25, price: 0 }, { qty: 100, price: 0 }]);
@@ -117,14 +128,17 @@ export function ProductEdit({ id }: { id?: string }) {
   const [stock, setStock] = useState<number | null>(existing?.stockQty ?? null);
   const [stockMin, setStockMin] = useState<number | null>(existing?.stockMin ?? null);
   const [madeDays, setMadeDays] = useState(existing?.madeDays || 7);
+  const [soldOut, setSoldOut] = useState(!!existing?.spec.soldOut);
   const [active, setActive] = useState(existing?.active ?? true);
   const [confirmDel, setConfirmDel] = useState(false);
 
   const grade = rules.grades.find((g) => g.id === gradeId);
   const sizeOk = size.length > 0 && size.width > 0 && size.height > 0;
-  const spec = useMemo(() => (grade && sizeOk ? specForGrade(size, grade, rules.paper) ?? specForGrade(size, grade, grade.layers.map((l) => ({ ...l, pricePerKg: 1 }))) : null), [grade, size, sizeOk, rules.paper]);
+  const ply = gradeId === KEEP ? existing?.ply : grade?.ply;
+  const spec = useMemo(() => (gradeId === KEEP && existing && sizeOk ? { ...existing.spec, ...size } : grade && sizeOk ? specForGrade(size, grade, rules.paper) ?? specForGrade(size, grade, grade.layers.map((l) => ({ ...l, pricePerKg: 1 }))) : null), [gradeId, existing, grade, size, sizeOk, rules.paper]);
   const result = spec ? calcBox(spec) : null;
-  const autoName = grade && sizeOk ? `${grade.ply} ply box ${size.length}×${size.width}×${size.height} mm` : '';
+  const sizeWords = sizeText(size, '×');
+  const autoName = !ply || !sizeOk ? '' : kind ? variantName(`${boxKind(kind)?.one ?? 'Box'} ${sizeWords}`, colour, ply) : `${colour === 'white' ? 'White ' : ''}${ply} ply box ${sizeWords}`;
 
   if (!p.ownerSettings) return <Header title="Products" back />;
 
@@ -138,19 +152,19 @@ export function ProductEdit({ id }: { id?: string }) {
   const canSave = !!spec && validPacks.length > 0;
 
   const save = () => {
-    if (!spec || !grade) return;
+    if (!spec || !ply) return;
     const finalName = name.trim() || autoName;
     upsertProduct({
       id: existing?.id,
       slug: existing?.slug || productSlug(finalName),
       name: finalName,
       description: description.trim(),
-      ply: grade.ply,
+      ply,
       // Paper prices stay private: products are public on the website.
-      spec: { ...spec, layers: spec.layers.map((l) => ({ ...l, price: 0 })) },
+      spec: { ...spec, layers: spec.layers.map((l) => ({ ...l, price: 0 })), kind: kind || undefined, colour: kind || colour === 'white' ? colour : undefined, inch: size.inch, soldOut: soldOut || undefined },
       packs: [...validPacks].sort((a, b) => a.qty - b.qty),
       hsn: existing?.hsn || data.settings.defaultHsn || '48191010',
-      taxPct: existing?.taxPct ?? data.settings.defaults.taxPct,
+      taxPct,
       stockQty: stock == null ? null : Math.max(0, Math.floor(existing?.stockQty ?? 0)),
       stockMin: stock == null || stockMin == null ? null : Math.max(0, Math.floor(stockMin)),
       madeDays: Math.max(1, Math.floor(madeDays || 7)),
@@ -164,7 +178,7 @@ export function ProductEdit({ id }: { id?: string }) {
 
   return (
     <>
-      <Header title={existing ? existing.name : 'New product'} back />
+      <Header title={existing ? nameIn(existing.name, existing.spec) : 'New product'} back />
       <Page>
         {!rules.grades.length ? (
           <div className="card p-4 text-[14px]">
@@ -179,14 +193,32 @@ export function ProductEdit({ id }: { id?: string }) {
             <Section title="Box">
               <div className="card space-y-4 p-4">
                 <div className="grid grid-cols-3 gap-3">
-                  {(['length', 'width', 'height'] as const).map((k) => (
+                  {(['length', 'width', 'height'] as const).map((k, i) => (
                     <Field key={k} label={k === 'length' ? 'Length' : k === 'width' ? 'Width' : 'Height'}>
-                      <NumInput value={size[k]} onValue={(v) => setSize({ ...size, [k]: v })} suffix="mm" />
+                      <SizeInput value={size[k]} inch={size.inch?.[i]} onValue={(mm, inch) => setSize(withSide(size, k, mm, inch))} />
                     </Field>
                   ))}
                 </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Box type">
+                    <select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
+                      <option value="">No type</option>
+                      {BOX_KINDS.map((k) => (
+                        <option key={k.id} value={k.id}>{k.label}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Colour">
+                    <select className="input" value={colour} onChange={(e) => setColour(e.target.value as BoxColour)}>
+                      <option value="brown">Brown</option>
+                      <option value="white">White</option>
+                    </select>
+                  </Field>
+                </div>
+                {kind && <p className="text-[12.5px] text-muted-foreground">Products with the same type and size share one page on the website, where the customer picks colour and ply. The page takes its title from the name before the first comma.</p>}
                 <Field label="Board grade">
                   <select className="input" value={gradeId} onChange={(e) => setGradeId(e.target.value)}>
+                    {existing && !matched && <option value={KEEP}>{`Keep: ${existing.ply} ply · ${num(existing.spec.layers[0]?.gsm || 0, 0)} GSM${existing.spec.layers[0]?.bf ? ` · ${num(existing.spec.layers[0].bf, 0)} BF` : ''}`}</option>}
                     {rules.grades.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.label || gradeLabel(g)}
@@ -194,7 +226,7 @@ export function ProductEdit({ id }: { id?: string }) {
                     ))}
                   </select>
                 </Field>
-                {result && <p className="text-[13px] text-muted-foreground">BS {num(result.bs)} kg/cm² · {num(result.weight)} g per box</p>}
+                {result && <p className="text-[13px] text-muted-foreground">{result.bs > 0 ? `BS ${num(result.bs)} kg/cm² · ` : ''}{num(result.weight)} g per box</p>}
                 <Field label="Name on the website" hint={autoName ? `Empty = "${autoName}"` : undefined}>
                   <input className="input" value={name} placeholder={autoName} onChange={(e) => setName(e.target.value)} />
                 </Field>
@@ -234,9 +266,22 @@ export function ProductEdit({ id }: { id?: string }) {
               </div>
             </Section>
 
+            <Section title="GST">
+              <div className="card p-4">
+                <Field label="GST on this box">
+                  <select className="input" value={taxPct} onChange={(e) => setTaxPct(Number(e.target.value))}>
+                    {[...new Set([0, 5, 18, 40, taxPct])].sort((a, b) => a - b).map((r) => (
+                      <option key={r} value={r}>{r}%</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+            </Section>
+
             <Section title="On the website">
               <div className="card space-y-3 p-4">
                 <Toggle checked={active} onChange={setActive} label="Show on the website" />
+                <Toggle checked={soldOut} onChange={setSoldOut} label="Out of stock" desc={soldOut ? 'Shown on the website, but nobody can order it' : 'Turn on to stop orders for this box and keep it on the website'} />
                 <Toggle checked={stock != null} onChange={(on) => setStock(on ? (existing?.stockQty ?? 0) : null)} label="Keep ready-made stock" desc={stock == null ? 'Made to order: every order is made fresh' : 'Website orders take boxes from stock; when it runs out they are made to order'} />
                 {stock != null && (
                   <>

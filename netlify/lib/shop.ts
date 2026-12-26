@@ -2,7 +2,7 @@
 // Prices and amounts are always worked out here (box-core), never taken from the browser.
 // Pure apart from the injected fetch, so it is tested with fake Supabase / Razorpay (tests/shop.test.ts).
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { advanceAmount, checkoutTotals, deliveryCharge, findZone, gradeLabel, priceCart, priceCustomBox, type CartLine, type WebShop } from '../../packages/box-core/src/pricing';
+import { advanceAmount, cartTotals, checkoutTotals, deliveryCharge, findZone, gradeLabel, priceCart, priceCustomBox, type CartLine, type WebShop } from '../../packages/box-core/src/pricing';
 import { defaultCompany } from '../../packages/box-core/src/company';
 import { cleanArtwork, printColours, printKindOf, printLabel } from '../../packages/box-core/src/artwork';
 import type { BoxSpec, PrintKind } from '../../packages/box-core/src/types';
@@ -210,14 +210,25 @@ export function createShop(d: ShopDeps) {
   };
 
   return {
-    /** Buyer pays the amount due on one of their own orders. Body: { orderId } */
+    /**
+     * Buyer pays the amount due on one of their own orders. Body: { orderId, resume? }
+     * resume: the checkout reopens an order whose payment window was closed: same amount as the first time (the advance),
+     * 409 when it is already placed, 410 when it was cancelled.
+     */
     payOrder: wrap(async (req) => {
       const u = await c.user(req);
-      const { orderId } = await body(req);
+      const { orderId, resume } = await body(req);
       const o = await loadOrder(c, org, String(orderId || ''));
       if (o.customer.user_id !== u.id) bad(404, 'Order not found.');
-      if (o.order.status === 'cancelled') bad(400, 'This order is cancelled.');
-      return json(200, await checkoutFor(o.order.id, o.order.number, o.view.due, await contactOf(u, o.customer.phone), String(o.customer.email || u.email || '')));
+      if (o.order.status === 'cancelled') bad(resume ? 410 : 400, 'This order is cancelled.');
+      let amount = o.view.due;
+      if (resume) {
+        if (o.order.status !== 'quote' || o.view.paid > 0) bad(409, `Order ${o.order.number} is already placed: see My orders. To order these boxes again, press the button once more.`);
+        const [rules] = await c.rest<PriceRulesRow[]>(`price_rules?org_id=eq.${org}&select=rules,advance_pct,min_order_value,show_prices`);
+        if (!rules) bad(503, 'Online ordering is not open yet.');
+        amount = advanceAmount(o.view.total, fromDb(rules, []).advancePct);
+      }
+      return json(200, await checkoutFor(o.order.id, o.order.number, amount, await contactOf(u, o.customer.phone), String(o.customer.email || u.email || '')));
     }),
 
     /** Buyer orders a custom box from the price page. Body: { length, width, height, gradeId, colours, qty, pincode } */
@@ -296,21 +307,22 @@ export function createShop(d: ShopDeps) {
       if (delivery == null) bad(400, 'Courier delivery is priced by enquiry for now. Please send an enquiry.');
       if (shop.minOrderValue > 0 && priced.goods < shop.minOrderValue) bad(400, `The minimum online order is ₹${shop.minOrderValue} before GST.`);
 
+      const totals = cartTotals(priced.lines, delivery);
       await c.linkBuyer(req);
       const items = [
-        ...priced.lines.map((l) => ({ description: `${l.product.name} (pack of ${l.pack.qty})${l.madeToOrder > 0 && l.product.stockQty != null ? `, ${l.madeToOrder} made to order` : ''}`, qty: l.count, rate: l.pack.price, hsn: l.product.hsn || '48191010', unit: 'Pack', spec: publicSpec(l.product.spec), product_id: l.product.id, pack_qty: l.pack.qty })),
-        ...(delivery > 0 ? [{ description: `Delivery (${zone.name})`, qty: 1, rate: delivery }] : []),
+        ...priced.lines.map((l) => ({ description: `${l.product.name} (pack of ${l.pack.qty})${l.madeToOrder > 0 && l.product.stockQty != null ? `, ${l.madeToOrder} made to order` : ''}`, qty: l.count, rate: l.pack.price, hsn: l.product.hsn || '48191010', unit: 'Pack', spec: publicSpec(l.product.spec), product_id: l.product.id, pack_qty: l.pack.qty, tax_pct: l.product.taxPct })),
+        // boxes with different GST rates: delivery is shared over them, one line per rate
+        ...totals.deliveryParts.map((r) => ({ description: `Delivery (${zone.name})${totals.deliveryParts.length > 1 ? `, for ${r.rate}% GST boxes` : ''}`, qty: 1, rate: r.amount, tax_pct: r.rate })),
       ];
       const made = await c.rpc<{ id: string; number: string }>('web_create_order', {
         p_org: org,
         p_user: u.id,
         p_items: items,
         p_delivery: { pincode: pin, zone: zone.name, mode: zone.mode, charge: delivery, days: zone.days },
-        p_tax_pct: TAX_PCT,
+        p_tax_pct: totals.taxes.length === 1 ? totals.taxes[0].rate : TAX_PCT,
         p_notes: 'Ordered on the website (standard boxes)',
       });
-      const total = checkoutTotals(priced.goods, delivery, TAX_PCT).total;
-      return json(200, await checkoutFor(made.id, made.number, advanceAmount(total, shop.advancePct), await contactOf(u), u.email));
+      return json(200, await checkoutFor(made.id, made.number, advanceAmount(totals.total, shop.advancePct), await contactOf(u), u.email));
     }),
 
     /** Browser reports a finished checkout. Records the payment if Razorpay says it is captured (the webhook does it otherwise). */

@@ -30,6 +30,11 @@ export function productFromRow(r: Row): Product {
 export const sampleProducts = (): Product[] => (sample.products as Row[]).map(productFromRow);
 
 export async function loadProducts(cfg: { url?: string; anonKey?: string; orgId?: string }, fetcher: typeof fetch = fetch): Promise<{ products: Product[]; source: 'live' | 'sample' }> {
+  // localhost only: PUBLIC_PRODUCT_PREVIEW=1 shows src/data/client-products.json, a list not in the database yet
+  if (import.meta.env?.DEV && import.meta.env.PUBLIC_PRODUCT_PREVIEW) {
+    const list = (await import('../data/client-products.json')).default as unknown as { products: Row[] };
+    return { products: list.products.map(productFromRow), source: 'live' };
+  }
   if (!cfg.url || !cfg.anonKey || !cfg.orgId) return { products: sampleProducts(), source: 'sample' };
   try {
     const r = await fetcher(`${cfg.url.replace(/\/+$/, '')}/rest/v1/products?org_id=eq.${encodeURIComponent(cfg.orgId)}&active=eq.true&deleted_at=is.null&order=sort,name&select=*`, {

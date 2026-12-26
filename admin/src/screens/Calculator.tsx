@@ -1,9 +1,11 @@
+import { lengthsText, nameIn, specText } from '@honeypackers/box-core/units';
+import { SizeInput, UnitSwitch, withSide } from '../unit';
 import { useMemo, useState } from 'react';
 import { Bookmark, Layers, PackagePlus, RotateCcw, Share2 } from 'lucide-react';
 import { usePerms, useStore } from '../store';
 import { useNav } from '../nav';
 import { Box3D } from '../Box3D';
-import { calcBox, emptyLayers, estimate, isFlute, layerName, specLabel } from '@honeypackers/box-core/calc';
+import { calcBox, emptyLayers, estimate, isFlute, layerName } from '@honeypackers/box-core/calc';
 import { money, num } from '../lib/format';
 import { boxSpecText, shareText } from '../lib/share';
 import type { BoxSpec, PaperLayer, Ply, Pricing } from '../lib/types';
@@ -63,7 +65,7 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
   const est = useMemo(() => estimate(r.paperCost, pricing, qty), [r.paperCost, pricing, qty]);
 
   const doSave = () => {
-    const b = upsertBox({ id: saved?.id, name: name.trim() || specLabel(spec), customerId: custId || undefined, spec, pricing });
+    const b = upsertBox({ id: saved?.id, name: name.trim() || specText(spec), customerId: custId || undefined, spec, pricing });
     setSaveOpen(false);
     toast(saved ? 'Box updated' : 'Box saved');
     if (!saved) nav.replace({ name: 'box', id: b.id });
@@ -75,7 +77,7 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
       customerId: custId || undefined,
       prefill: {
         id: '',
-        description: (saved?.name ? saved.name + ' · ' : '') + specLabel(spec),
+        description: (saved?.name ? saved.name + ' · ' : '') + specText(spec),
         qty,
         rate: Math.round(est.unitPrice * 100) / 100,
         spec,
@@ -95,7 +97,7 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
   return (
     <>
       <Header
-        title={saved ? saved.name : 'Box calculator'}
+        title={saved ? nameIn(saved.name, saved.spec) : 'Box calculator'}
         subtitle={saved ? 'Saved box' : 'Size, weight, strength & price'}
         back={nav.stack.length > 0}
         large={nav.stack.length === 0}
@@ -115,17 +117,17 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
       <Page>
         <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
         <div>
-        <Section title="Box size (inner, mm)">
+        <Section title="Box size (inner)" action={<div className="w-32 lg:hidden"><UnitSwitch /></div>}>
           <div className="card p-4">
             <div className="grid grid-cols-3 gap-3">
               <Field label="Length">
-                <NumInput value={spec.length} onValue={(v) => setSpec({ ...spec, length: v })} />
+                <SizeInput value={spec.length} inch={spec.inch?.[0]} onValue={(mm, inch) => setSpec(withSide(spec, 'length', mm, inch))} />
               </Field>
               <Field label="Width">
-                <NumInput value={spec.width} onValue={(v) => setSpec({ ...spec, width: v })} />
+                <SizeInput value={spec.width} inch={spec.inch?.[1]} onValue={(mm, inch) => setSpec(withSide(spec, 'width', mm, inch))} />
               </Field>
               <Field label="Height">
-                <NumInput value={spec.height} onValue={(v) => setSpec({ ...spec, height: v })} />
+                <SizeInput value={spec.height} inch={spec.inch?.[2]} onValue={(mm, inch) => setSpec(withSide(spec, 'height', mm, inch))} />
               </Field>
             </div>
             <div className="mt-4">
@@ -140,7 +142,7 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
         </Section>
 
         <Section title="3D view">
-          <Box3D length={spec.length} width={spec.width} height={spec.height} />
+          <Box3D length={spec.length} width={spec.width} height={spec.height} inch={spec.inch} />
         </Section>
 
         <Section title="Paper">
@@ -187,8 +189,8 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
               {pm.money && <Big label="Paper cost" value={money(r.paperCost, cur)} unit="per box" />}
             </div>
             <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
-              <Small label="Cut size" value={`${r.cutSize} mm`} />
-              <Small label="Deckle" value={`${r.deckleSize} mm`} />
+              <Small label="Cut size" value={lengthsText([r.cutSize])} />
+              <Small label="Deckle" value={lengthsText([r.deckleSize])} />
               <Small label="Sheets" value={`${r.sheets}`} />
             </div>
             {!valid && <p className="border-t border-border/60 px-4 py-2.5 text-[13px] text-muted-foreground">Enter length, width and height to calculate.</p>}
@@ -244,7 +246,7 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
       <Sheet open={saveOpen} onClose={() => setSaveOpen(false)} title={saved ? 'Update saved box' : 'Save box'}>
         <div className="space-y-4">
           <Field label="Box name">
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={specLabel(spec)} autoFocus />
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={specText(spec)} autoFocus />
           </Field>
           <Field label="Customer (optional)">
             <select className="input" value={custId} onChange={(e) => setCustId(e.target.value)}>

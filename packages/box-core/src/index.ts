@@ -4,5 +4,6 @@ export * from './pricing';
 export * from './box3d';
 export * from './gst';
 export * from './words';
+export * from './product-groups';
 export * from './company';
 export type * from './types';

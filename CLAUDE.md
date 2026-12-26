@@ -75,6 +75,24 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   The order preview PNG shows every printed side with its name and size. At checkout the design + logo + preview PNG go to
   `checkout-custom`; `shop.ts` checks them (`cleanArtwork`, `imageFromDataUrl`), uploads to storage `private/<org>/artwork/<uuid>/` and
   passes `p_artwork` to `web_create_order` (orders.artwork). Links use `?p=plain|one|multi` (old `?c=n` still read).
+- One order per checkout (25 Dec 2026): `lib/start-order.ts` remembers the unpaid order (localStorage `hp-unpaid`, 24 h; key = request + total). Pressing Pay
+  again after closing Razorpay calls `pay-order` with `resume: true` (same advance; 409 already placed, 410 cancelled) instead of making a new order.
+  The Razorpay window takes the website's `--brand` colour (`lib/pay.ts`).
+- GST per line (25 Dec 2026): `OrderItem.taxPct` (missing = the order's rate), `cartTotals` / `shareByRate` in box-core (delivery shared over the
+  rates by value, one order line each), invoice and admin show one GST row per rate. Migration `20261225000014_line_gst.sql` applied to the live project on 26 Dec 2026.
+- One page per box (owner's choice "18 with options", 26 Dec 2026): each brown/white x ply version is its own product (own price, stock, GST);
+  `packages/box-core/src/product-groups.ts` groups those with the same `spec.kind` + size into one tile and page (`groupProducts`; title = the name before the first
+  comma; page `/products/<group slug>/?v=<version slug>`). Products without a kind stay on their own page as before. The page swaps `[data-info]` in place when colour / ply
+  changes (`product-page.ts`). Shop has box-type chips (`?kind=`). `spec.colour: 'white'` = white outside; kind `mailer` is drawn without tape, with a tuck-in lid
+  (`CartonLook` in the 3 carton3d.ts copies). BF 0 = unknown: BS is not shown. Admin product form: box type, colour, GST, and "Keep" for a board that is not a price-list grade.
+- mm / inch switch (owner's choice 26 Dec 2026): header, inch by default, remembered in localStorage `hp-unit`; `packages/box-core/src/units.ts` (`sizeText`, `nameIn`, `lengthsText`, event `unit-change`).
+  Show every size through it. Data, prices and links stay in mm; `spec.inch` = the size as sold in inches (8×6×4), else converted to 1 decimal. The custom size page takes inches or mm.
+  Admin too: `admin/src/unit.tsx` (`UnitSwitch` in the sidebar / More / Calculator / App settings → Appearance; `SizeInput` for every length field, `withSide`). New order lines are written in the
+  chosen unit; the invoice prints lines as saved. Shared job texts carry inch and mm. The artwork sheet for the factory stays in mm.
+- Client's list: 18 boxes / 46 versions, put in the live `products` table on 26 Dec 2026 (the 6 test products are switched off, not deleted). First version: `scripts/client-products.mjs` ->
+  `src/data/client-products.json` (shown on localhost instead of the database only with `PUBLIC_PRODUCT_PREVIEW=1` in `.env`); later changes are made in the admin. Packs of 50 and 100 (owner's choice).
+- Out of stock (owner's choice 26 Dec 2026): `spec.soldOut` = shown but cannot be ordered (`priceCart` refuses it on site and server; admin Products → "Out of stock"). Stock 0 without it still sells, made to order.
+  Marked now: both oil bottle boxes, A3 frame, Dates box, waiting for the client's sizes (oil boxes mm, A3 370 or 381) and the dates / saree name.
 - Enquiries: Netlify Forms + `netlify/functions/submission-created.mts` (`netlify/lib/enquiry.ts`) → Supabase `enquiries` → admin Inbox.
 - `src/site.ts`: business details from `PUBLIC_*` env vars, nav. `src/styles/brand.css`: brand colours (override hub token variables only) + site components.
 - Admin: `admin/` is Honey Packers' own copy of the BoxBook app (copied 9 Nov 2026; BoxBook is now a separate product with

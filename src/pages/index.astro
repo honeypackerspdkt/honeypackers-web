@@ -3,16 +3,18 @@ import Base from '../layouts/Base.astro';
 import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
-import { productHref } from '../lib/catalog';
+import { groupHref } from '../lib/catalog';
 import { boxImg, DIECUT_HREF, PRINTED_HREF, productMenu, site, waHref } from '../site';
 import { fromPrice } from '../lib/catalog';
+import { groupProducts } from '@honeypackers/box-core/product-groups';
 import { icon } from '../lib/icons';
 import '../styles/home.css';
 
 const { products } = await loadProducts(liveConfig());
-const built = new Set(products.map((p) => p.slug));
+const groups = groupProducts(products);
+const built = new Set(groups.map((g) => g.slug));
 /** The sliding "Ready to order" row right under the carousel: every ready box, with Add and Buy now. */
-const featured = products;
+const featured = groups;
 /** The 3D scroll hero is hidden (owner's choice 16 Dec 2026: a carousel of box types instead). true brings it back. */
 const showHero = false;
 const words = site.name.toUpperCase().split(/\s+/);
@@ -30,7 +32,7 @@ const slides = productMenu.flatMap((g) => g.items).map((it, i) => {
     tone: slideTone[i % slideTone.length],
     kicker: ply ? `${ply} ply corrugated` : g_kicker(it.img),
     price: low ? `From ${inr(low)} a box` : 'Any size, priced instantly',
-    stock: ready.length ? `${ready.length} ready size${ready.length === 1 ? '' : 's'} in packs` : 'Made to your size',
+    stock: ready.length ? `${groupProducts(ready).length} ready size${groupProducts(ready).length === 1 ? '' : 's'} in packs` : 'Made to your size',
     cta: ply ? `Shop ${it.label}` : it.img === 'custom' ? 'Price your size' : it.img === 'diecut' ? 'Ask for a price' : 'Design & price',
   };
 });
@@ -68,7 +70,7 @@ const badges = [
 
 const faqs = [
   { q: 'What is the minimum order?', a: 'The custom size price page shows the minimum quantity for online prices. For smaller quantities, send an enquiry and we will tell you what we can do.' },
-  { q: 'Which size should I give you?', a: 'Give the inside size in millimetres: length and width of the opening, then the height. Allow a few mm around your product for packing.' },
+  { q: 'Which size should I give you?', a: 'Give the inside size in inches or millimetres: length and width of the opening, then the height. Allow a little space around your product for packing.' },
   { q: 'How do I choose 3, 5 or 7 ply?', a: 'Light goods up to a few kg usually travel well in 3 ply. Heavier goods, stacking in warehouses or long transport need 5 ply. Very heavy or export loads need 7 ply. The price page shows the bursting strength (BS) of every option.' },
   { q: 'Is GST included?', a: 'Prices are shown before GST. Corrugated boxes carry 5% GST (HSN 4819), added on the invoice. Give your GSTIN and you can claim input tax credit.' },
   { q: 'Can you print our logo?', a: 'Yes, up to 4 colours. Choose the number of colours on the custom size price page; the plate cost is already included in the price.' },
@@ -166,7 +168,7 @@ const faqs = [
             <button type="button" class="hc__nav hc__nav--next" data-prow-next aria-label="Scroll on"><Fragment set:html={icon.arrow(18)} /></button>
           </div>
         </div>
-        <div class="prow__track" data-tiles set:html={featured.map((p) => productTile(p, productHref(p, built), { buy: true })).join('')} />
+        <div class="prow__track" data-tiles set:html={featured.map((g) => productTile(g, groupHref(g, built), { buy: true })).join('')} />
       </div>
     </section>
   )}

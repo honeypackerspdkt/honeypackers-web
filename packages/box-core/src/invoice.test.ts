@@ -61,6 +61,17 @@ describe('tax invoice', () => {
     expect(doc.getNumberOfPages()).toBe(1);
     if (process.env.INVOICE_OUT) writeFileSync(process.env.INVOICE_OUT, bytes);
   });
+  it('prints one CGST / SGST pair per rate when boxes have different GST', () => {
+    const mixed = { ...order, taxPct: 5, items: [
+      { id: 'a', description: '4×4×4 inch e-commerce box, brown, 3 ply (pack of 100)', qty: 1, rate: 450, hsn: '48191010', unit: 'Pack', taxPct: 5 },
+      { id: 'b', description: '4×4×4 inch e-commerce box, white, 3 ply (pack of 100)', qty: 2, rate: 550, hsn: '48191010', unit: 'Pack', taxPct: 18 },
+    ] };
+    const m = buildInvoiceModel(mixed, customer, settings, '334');
+    expect(m).toMatchObject({ taxable: 1550, taxTotal: 220.5, total: 1770.5, rates: [{ rate: 5, cgst: 11.25, sgst: 11.25 }, { rate: 18, cgst: 99, sgst: 99 }] });
+    const doc = createInvoicePdf(m, fonts);
+    expect(doc.getNumberOfPages()).toBe(1);
+    if (process.env.INVOICE_OUT) writeFileSync(process.env.INVOICE_OUT.replace('.pdf', '-mixed.pdf'), new Uint8Array(doc.output('arraybuffer')));
+  });
   it('flows many items onto extra pages', () => {
     const many = { ...order, items: Array.from({ length: 40 }, (_, i) => ({ ...order.items[0], id: `i${i}`, description: `Box item number ${i + 1}` })) };
     const doc = createInvoicePdf(buildInvoiceModel(many, customer, settings, '333'), fonts);

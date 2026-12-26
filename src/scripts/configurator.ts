@@ -2,6 +2,7 @@ import { checkoutTotals, deliveryCharge, findZone, gradeLabel, priceCustomBox, s
 import { clampPitch, defaultView, SIDE_VIEW, type View } from '@honeypackers/box-core/box3d';
 import { defaultCompany } from '@honeypackers/box-core/company';
 import { boxLabel, boxSvgInner } from '../lib/box-svg';
+import { mmInText, sizeText, toInch, toMm, unit } from '../lib/units';
 import { liveCarton, type LiveHandle } from '../lib/carton-live';
 import { liveConfig, loadPriceList, samplePriceList } from '../lib/price-list';
 import { quoteText } from '../lib/quote-text';
@@ -67,13 +68,29 @@ export async function initConfigurator(root: HTMLElement) {
   setIf('pincode', qs.get('pin'));
   const wantedGrade = qs.get('g');
 
+  // the three size boxes take inches or mm (header switch); the exact mm is kept until the shown number is changed
+  const sizes = ['length', 'width', 'height'].map((n) => form.elements.namedItem(n) as HTMLInputElement);
+  const mmOf = (el: HTMLInputElement) => (el.dataset.sizeUnit !== 'in' ? Number(el.value || 0) : el.dataset.shown === el.value ? Number(el.dataset.mm) : toMm(Number(el.value || 0)));
+  const showUnit = () => {
+    for (const el of sizes) {
+      const mm = mmOf(el);
+      const inch = unit() === 'in';
+      Object.assign(el, inch ? { min: '2', max: '118', step: 'any' } : { min: '50', max: '3000', step: '1' });
+      el.value = mm ? String(inch ? toInch(mm) : mm) : '';
+      Object.assign(el.dataset, { sizeUnit: unit(), mm: String(mm), shown: el.value });
+      el.parentElement!.querySelector('em')!.textContent = inch ? 'inch' : 'mm';
+    }
+    $('[data-unit-word]').textContent = unit() === 'in' ? 'inches' : 'mm';
+  };
+  showUnit();
+
   const read = () => {
     const fd = new FormData(form);
     const num = (k: string) => Number(fd.get(k) || 0);
     return {
-      length: num('length'),
-      width: num('width'),
-      height: num('height'),
+      length: mmOf(sizes[0]),
+      width: mmOf(sizes[1]),
+      height: mmOf(sizes[2]),
       gradeId: String(fd.get('grade') || ''),
       print: (String(fd.get('print') || 'plain') as PrintKind),
       colours: printColours(String(fd.get('print') || 'plain') as PrintKind, shop.rules.printing.maxColours),
@@ -104,7 +121,7 @@ export async function initConfigurator(root: HTMLElement) {
     svg.innerHTML = boxSvgInner(dims, view, true, art, live.on);
     live.set(dims, view, art);
     svg.setAttribute('aria-label', boxLabel(dims));
-    $('[data-box-caption]').textContent = `${inr0.format(dims.length)} × ${inr0.format(dims.width)} × ${inr0.format(dims.height)} mm (L × W × H)`;
+    $('[data-box-caption]').textContent = `${sizeText(dims)} (L × W × H)`;
   };
   live = liveCarton(svg, () => drawBox());
 
@@ -180,9 +197,12 @@ export async function initConfigurator(root: HTMLElement) {
       text = quoteText({ business, size: s, grade: grade ? grade.label || gradeLabel(grade) : '', colours: s.colours, qty: p.qty, unitPrice: shop.showPrices ? p.unitPrice : undefined, bs: p.box.bs, pincode: s.pincode, url: location.href, artwork: artText });
     } else {
       canBuy = false;
-      $('[data-bad-msg]').textContent = p.message;
+      $('[data-bad-msg]').textContent = mmInText(p.message);
       text = quoteText({ business, size: s, grade: grade ? grade.label || gradeLabel(grade) : '', colours: s.colours, qty: s.qty, pincode: s.pincode, url: location.href, artwork: artText });
     }
+
+    // the message to us carries both, so the exact size is never lost
+    if (unit() === 'in') text = text.replace(/(\d[\d.]* × [\d.]+ × [\d.]+ mm)/, `${sizeText(s)} = $1`);
 
     const buy = root.querySelector<HTMLButtonElement>('[data-buy]');
     if (buy) buy.hidden = !(canBuy && shop.showPrices && liveLoaded);
@@ -223,7 +243,7 @@ export async function initConfigurator(root: HTMLElement) {
     say('');
     btn.disabled = true;
     try {
-      const [{ accessToken }, { callFn, pay }] = await Promise.all([import('../lib/account-api'), import('../lib/pay')]);
+      const [{ accessToken }, { pay }, { startOrder, forgetUnpaid }] = await Promise.all([import('../lib/account-api'), import('../lib/pay'), import('../lib/start-order')]);
       const token = await accessToken();
       if (!token) {
         location.href = `/account/?return=${encodeURIComponent(location.pathname + location.search)}`;
@@ -231,11 +251,14 @@ export async function initConfigurator(root: HTMLElement) {
       }
       const s = read();
       const artwork = designer.payload();
-      const start = await callFn<import('../lib/pay').CheckoutStart>('checkout-custom', token, { ...s, ...(artwork ? { artwork } : {}) });
+      const start = await startOrder('checkout-custom', token, { ...s, ...(artwork ? { artwork } : {}) }, $('[data-total]').textContent || '');
       designer.clear();
       const r = await pay(start, token);
-      if (r.status === 'closed') say(`Order ${start.orderNumber} is saved in My orders. You can pay there when you are ready.`);
-      else location.href = `/account/?paid=${encodeURIComponent(r.orderNumber)}`;
+      if (r.status === 'closed') say(`Order ${start.orderNumber} is saved in My orders. Pay now or there later: it stays one order.`);
+      else {
+        forgetUnpaid();
+        location.href = `/account/?paid=${encodeURIComponent(r.orderNumber)}`;
+      }
     } catch (err) {
       say(String((err as Error)?.message || err));
     } finally {
@@ -243,6 +266,7 @@ export async function initConfigurator(root: HTMLElement) {
     }
   });
 
+  window.addEventListener('unit-change', () => (showUnit(), update()));
   form.addEventListener('input', update);
   form.addEventListener('change', update);
   fillGrades();

@@ -15,7 +15,17 @@ export interface BoxSpec {
   ply: Ply;
   perLayer: boolean; // false = same paper for every layer (layer 1 used)
   layers: PaperLayer[]; // always 9 entries, index 0 = top liner
+  /** Website products: what the box is for (see product-groups.ts BOX_KINDS). */
+  kind?: string;
+  /** Outside liner; missing = brown kraft. */
+  colour?: BoxColour;
+  /** The size as sold in inches (L, W, H), when it is a round inch size; missing = worked out from mm. */
+  inch?: [number, number, number];
+  /** Products: out of stock and not made to order for now: shown on the website but it cannot be ordered. */
+  soldOut?: boolean;
 }
+
+export type BoxColour = 'brown' | 'white';
 
 export interface BoxResult {
   cutSize: number; // mm
@@ -72,6 +82,8 @@ export interface OrderItem {
   boxId?: string;
   /** Website pack lines: boxes per pack (qty then counts packs). Missing = qty counts boxes. */
   packQty?: number;
+  /** GST % of this line; missing = the order's rate (Order.taxPct). */
+  taxPct?: number;
 }
 
 export interface Payment {

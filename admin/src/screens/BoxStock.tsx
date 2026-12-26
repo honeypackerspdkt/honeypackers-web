@@ -1,3 +1,4 @@
+import { nameIn, sizeText } from '@honeypackers/box-core/units';
 import { useEffect, useState } from 'react';
 import { History, Package, Plus, SlidersHorizontal } from 'lucide-react';
 import { usePerms, useStore } from '../store';
@@ -11,7 +12,7 @@ import { AlertBox, ListPage, Tile, TileGrid, Toolbar, StatCards, useLayout } fro
 
 const api = () => import('../lib/cloud/supabase-api');
 const pcs = (n: number) => `${num(n, 0)} pcs`;
-const sizeOf = (p: Product) => `${num(p.spec.length, 0)}×${num(p.spec.width, 0)}×${num(p.spec.height, 0)} mm`;
+const sizeOf = (p: Product) => sizeText(p.spec, '×');
 
 /**
  * Ready-made boxes of the website's standard products, on the shared list layout (like Paper stock): summary cards,
@@ -65,7 +66,7 @@ export function BoxStock() {
             title="Time to make boxes"
             lines={alerts.map((x) => (
               <>
-                <b>{x.name}</b>: {(x.stockQty || 0) > 0 ? `${pcs(x.stockQty || 0)} left` : 'none left'}
+                <b>{nameIn(x.name, x.spec)}</b>: {(x.stockQty || 0) > 0 ? `${pcs(x.stockQty || 0)} left` : 'none left'}
                 {x.stockMin != null ? `, keep at least ${pcs(x.stockMin)}` : ''}
               </>
             ))}
@@ -92,7 +93,7 @@ export function BoxStock() {
                         barTone={level === 'out' ? 'muted' : level === 'low' ? 'warn' : 'primary'}
                         left={x.stockMin != null ? `alert at ${num(x.stockMin, 0)}` : 'no alert'}
                         right={`${x.madeDays || 7} days to make`}
-                        caption={x.name}
+                        caption={nameIn(x.name, x.spec)}
                         dim={level === 'out'}
                       />
                     );
@@ -133,7 +134,7 @@ export function BoxStock() {
                   {untracked.map((x) => (
                     <button key={x.id} type="button" onClick={() => openBox(x.id)} className="flex min-h-[120px] flex-col rounded-2xl border-2 border-dashed border-border p-3.5 text-left transition active:scale-[0.98] active:bg-muted/60">
                       <span className="tnum inline-block self-start rounded-md bg-muted px-1.5 py-0.5 text-[12px] font-bold text-muted-foreground">{sizeOf(x)}</span>
-                      <span className="mt-2 line-clamp-2 text-[13.5px] font-semibold">{x.name}</span>
+                      <span className="mt-2 line-clamp-2 text-[13.5px] font-semibold">{nameIn(x.name, x.spec)}</span>
                       <span className="mt-auto flex items-center gap-1 pt-2 text-[13px] font-semibold text-primary">
                         <Plus size={15} /> Start keeping stock
                       </span>
@@ -143,7 +144,7 @@ export function BoxStock() {
               ) : (
                 <List>
                   {untracked.map((x) => (
-                    <Row key={x.id} onClick={() => openBox(x.id)} title={x.name} sub="Tap to add boxes made and start keeping stock" />
+                    <Row key={x.id} onClick={() => openBox(x.id)} title={nameIn(x.name, x.spec)} sub="Tap to add boxes made and start keeping stock" />
                   ))}
                 </List>
               )}
@@ -221,7 +222,7 @@ export function BoxStockItem({ id }: { id: string }) {
 
   return (
     <>
-      <Header title={product.name} subtitle="Box stock" back />
+      <Header title={nameIn(product.name, product.spec)} subtitle="Box stock" back />
       <Page>
       {!online && <p className="mb-4 rounded-xl bg-warn/10 p-3 text-[13.5px]">Box stock is kept in the cloud. Connect to the internet to change it.</p>}
       <div className="space-y-4">

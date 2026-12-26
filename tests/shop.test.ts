@@ -132,6 +132,37 @@ describe('pay the amount due', () => {
   });
 });
 
+describe('payment window closed, Pay pressed again (resume)', () => {
+  const lines = [{ productId: 'prod-1', packQty: 100, count: 1 }];
+  const first = async () => (await shop().checkoutCart(post('buyer', { lines, pincode: '622001' }))).json();
+  const again = (orderId: string, who = 'buyer') => shop().payOrder(post(who, { orderId, resume: true }));
+
+  it('reopens the same order for the same advance, without a second order', async () => {
+    db.price_rules[0].advance_pct = '50.00';
+    const a = await first();
+    const orders = db.orders.length;
+    const r = await again(a.orderId);
+    const b = await r.json();
+    expect(r.status, JSON.stringify(b)).toBe(200);
+    expect(b).toMatchObject({ orderId: a.orderId, orderNumber: a.orderNumber, amount: a.amount });
+    expect(db.orders).toHaveLength(orders);
+  });
+  it('never charges an order that is already placed', async () => {
+    const a = await first();
+    db.payments.push({ id: 'p-x', order_id: a.orderId, amount: 1, deleted_at: null });
+    const n = rzp.orders.length;
+    expect((await again(a.orderId)).status).toBe(409);
+    expect((await again('o-1')).status).toBe(409); // delivered
+    expect(rzp.orders).toHaveLength(n);
+  });
+  it('says when the order was cancelled, and hides other people’s orders', async () => {
+    const a = await first();
+    expect((await again(a.orderId, 'other')).status).toBe(404);
+    db.orders.at(-1)!.status = 'cancelled';
+    expect((await again(a.orderId)).status).toBe(410);
+  });
+});
+
 describe('buy a custom box', () => {
   const box = { length: 300, width: 200, height: 150, gradeId: '3-120-18', colours: 1, qty: 500, pincode: '622001' };
 
@@ -273,6 +304,30 @@ describe('cart of standard products', () => {
     ].map((x) => (x.length === 3 ? [...x, undefined] : x)));
     // (3,200 + 300) × 1.05 = 3,675
     expect(out.amount).toBe(367500);
+  });
+
+  it('charges each box its own GST and shares delivery over the rates', async () => {
+    const white = { ...db.products.find((p) => p.id === 'prod-1')!, id: 'prod-white', name: 'White box', tax_pct: 18 };
+    db.products.push(white);
+    const r = await shop().checkoutCart(post('buyer', { lines: [{ productId: 'prod-1', packQty: 100, count: 1 }, { productId: 'prod-white', packQty: 100, count: 1 }], pincode: '622001' }));
+    const out = await r.json();
+    expect(r.status, JSON.stringify(out)).toBe(200);
+    const made = db.orders.at(-1)!;
+    expect(made.tax_pct).toBe(5);
+    expect(db.order_items.filter((i) => i.order_id === made.id).map((i) => [i.description, i.rate, i.tax_pct])).toEqual([
+      ['3 ply box 300×200×150 mm (pack of 100)', 1600, 5],
+      ['White box (pack of 100)', 1600, 18],
+      ['Delivery (Pudukkottai), for 5% GST boxes', 150, 5],
+      ['Delivery (Pudukkottai), for 18% GST boxes', 150, 18],
+    ]);
+    // 1,750 × 1.05 + 1,750 × 1.18 = 3,902.50
+    expect(out.amount).toBe(390250);
+    // the order read back from the database gives the same total
+    await shop().payOrder(post('buyer', { orderId: made.id }));
+    expect(rzp.orders.at(-1)!.amount).toBe(390250);
+    // only 18% boxes: the order itself is 18%
+    await shop().checkoutCart(post('buyer', { lines: [{ productId: 'prod-white', packQty: 25, count: 1 }], pincode: '622001' }));
+    expect(db.orders.at(-1)!.tax_pct).toBe(18);
   });
 
   it('takes short stock as made to order and tells the database which product and pack each line is', async () => {

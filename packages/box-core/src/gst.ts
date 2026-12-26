@@ -47,6 +47,34 @@ export function stateFromGstin(gstin: string): string {
   return GST_STATES[code] ? code : '';
 }
 
+export interface RateAmount {
+  rate: number; // GST %
+  amount: number;
+}
+
+/** Adds up amounts per GST rate, lowest rate first. */
+export function byRate(rows: RateAmount[]): RateAmount[] {
+  const m = new Map<number, number>();
+  for (const r of rows) m.set(r.rate, (m.get(r.rate) || 0) + r.amount);
+  return [...m.entries()].map(([rate, amount]) => ({ rate, amount })).sort((a, b) => a.rate - b.rate);
+}
+
+/** Shares an amount (delivery) over the goods' GST rates in proportion to value; the parts add up to the paise. */
+export function shareByRate(amount: number, goods: RateAmount[]): RateAmount[] {
+  const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const rows = byRate(goods).filter((g) => g.amount > 0);
+  const total = rows.reduce((n, g) => n + g.amount, 0);
+  if (!(amount > 0) || !(total > 0)) return [];
+  let left = amount;
+  return rows
+    .map((g, i) => {
+      const part = i === rows.length - 1 ? r2(left) : Math.min(r2((amount * g.amount) / total), r2(left));
+      left -= part;
+      return { rate: g.rate, amount: part };
+    })
+    .filter((g) => g.amount > 0);
+}
+
 export interface TaxSplit {
   /** true = IGST (buyer in another state); false = CGST + SGST. */
   inter: boolean;

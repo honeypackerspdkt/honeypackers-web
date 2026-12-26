@@ -1,3 +1,4 @@
+import { inchesOf, sizeText, unit } from './units';
 import { AXIS_NAMES, BOX_SIDES, dimensionLines, project, sideOnScreen, type BoxSide, type Dims, type View } from '@honeypackers/box-core/box3d';
 
 /**
@@ -12,13 +13,15 @@ const RADIUS = 96;
 
 const f1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+const fmt = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+/** Box size in mm; `inch` = the size it is sold as in inches. */
+export type SizedDims = Dims & { inch?: [number, number, number] };
 
 /**
  * `art`: a picture (URL) per side, wrapped onto that side when it faces the viewer. The picture is mapped with an
  * affine transform from three corners (the projection's perspective is mild) and clipped to the side's outline.
  */
-export function boxSvgInner(d: Dims, view: View, showDims = true, art: Partial<Record<BoxSide, string>> = {}, bare = false): string {
+export function boxSvgInner(d: SizedDims, view: View, showDims = true, art: Partial<Record<BoxSide, string>> = {}, bare = false): string {
   const pr = project(d, view, RADIUS, CX, CY);
   const out: string[] = [];
   if (bare) return showDims ? dimsSvg(d, pr) : '';
@@ -54,10 +57,12 @@ export function boxSvgInner(d: Dims, view: View, showDims = true, art: Partial<R
 }
 
 /** Size lines and numbers only (drawn over the live 3D carton). */
-function dimsSvg(d: Dims, pr: ReturnType<typeof project>): string {
+function dimsSvg(d: SizedDims, pr: ReturnType<typeof project>): string {
   const out: string[] = [];
   {
-    const values = [d.length, d.height, d.width];
+    const [l0, w0, h0] = unit() === 'in' ? inchesOf(d) : [d.length, d.width, d.height];
+    const values = [l0, h0, w0];
+    const mark = unit() === 'in' ? '″' : '';
     for (const l of dimensionLines(pr, { x: CX, y: CY }, 15)) {
       if (!l) continue;
       out.push(
@@ -66,7 +71,7 @@ function dimsSvg(d: Dims, pr: ReturnType<typeof project>): string {
           `<line class="ext" x1="${f1(l.p2.x)}" y1="${f1(l.p2.y)}" x2="${f1(l.q2.x)}" y2="${f1(l.q2.y)}"/>` +
           `<line x1="${f1(l.q1.x)}" y1="${f1(l.q1.y)}" x2="${f1(l.q2.x)}" y2="${f1(l.q2.y)}"/>` +
           `<circle cx="${f1(l.q1.x)}" cy="${f1(l.q1.y)}" r="2.2"/><circle cx="${f1(l.q2.x)}" cy="${f1(l.q2.y)}" r="2.2"/>` +
-          `<text class="bx-label" x="${f1(l.label.x)}" y="${f1(l.label.y)}" text-anchor="middle" dominant-baseline="central">${AXIS_NAMES[l.axis]} ${esc(fmt(values[l.axis]))}</text>` +
+          `<text class="bx-label" x="${f1(l.label.x)}" y="${f1(l.label.y)}" text-anchor="middle" dominant-baseline="central">${AXIS_NAMES[l.axis]} ${esc(fmt(values[l.axis]))}${mark}</text>` +
           `</g>`,
       );
     }
@@ -74,7 +79,8 @@ function dimsSvg(d: Dims, pr: ReturnType<typeof project>): string {
   return out.join('');
 }
 
-/** `data-carton` value for a tile picture: L,W,H,yaw,pitch (scripts/carton-tiles.ts swaps in the 3D carton). */
-export const cartonData = (d: Dims, view: View) => [d.length, d.width, d.height, view.yaw, view.pitch].join(',');
+/** `data-carton` value for a tile picture: L,W,H,yaw,pitch;look, look = white / mailer / whitemailer (scripts/carton-tiles.ts swaps in the 3D carton). */
+export const cartonData = (d: Dims, view: View, look: { colour?: string; mailer?: boolean } = {}) =>
+  [d.length, d.width, d.height, view.yaw, view.pitch].join(',') + (look.colour === 'white' || look.mailer ? `;${look.colour === 'white' ? 'white' : ''}${look.mailer ? 'mailer' : ''}` : '');
 
-export const boxLabel = (d: Dims) => `3D box ${fmt(d.length)} by ${fmt(d.width)} by ${fmt(d.height)} mm. Drag or use the arrow keys to turn it.`;
+export const boxLabel = (d: SizedDims) => `3D box ${sizeText(d, ' by ')}. Drag or use the arrow keys to turn it.`;

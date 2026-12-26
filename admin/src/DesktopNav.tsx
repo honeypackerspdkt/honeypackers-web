@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { Boxes, Calculator, Container, CircleHelp, ClipboardList, Cloud, DatabaseBackup, Globe, Home, Inbox as InboxIcon, Layers, Package, Settings as SettingsIcon, UserCog, Users } from 'lucide-react';
 import { usePerms, useStore } from './store';
 import { tabsFor, type Perms } from './lib/roles';
+import { UnitSwitch } from './unit';
 import { useNav, type Route, type Tab } from './nav';
 
 type Item = { key: string; label: string; icon: ComponentType<{ className?: string }>; go: (nav: ReturnType<typeof useNav>) => void; show?: (p: Perms, cloudOn: boolean) => boolean };
@@ -105,6 +106,10 @@ export function DesktopNav() {
           <NavButton key={it.key} item={it} active={current === it.key} onClick={() => it.go(nav)} />
         ))}
       </nav>
+      <div className="flex items-center gap-3 px-5 pt-3">
+        <span className="text-[13px] font-semibold opacity-80">Sizes in</span>
+        <div className="flex-1"><UnitSwitch /></div>
+      </div>
       <p className="px-5 pb-5 pt-3 text-[12px] leading-snug opacity-70">{cloudStatus.phase === 'ready' ? `Synced with the cloud${cloudStatus.orgName ? ` (${cloudStatus.orgName})` : ''}.` : 'Your data stays on this device. Back it up regularly.'}</p>
     </aside>
   );
