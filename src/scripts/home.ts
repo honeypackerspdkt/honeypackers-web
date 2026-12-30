@@ -1,6 +1,6 @@
 import { printColours, printKindsFor } from '@honeypackers/box-core/artwork';
 import type { WebShop } from '@honeypackers/box-core/pricing';
-import { groupProducts } from '@honeypackers/box-core/product-groups';
+import { groupProducts, tapeTypesOn } from '@honeypackers/box-core/product-groups';
 import { catalog, groupHref, priceList } from '../lib/catalog';
 import { productTile, rs } from '../lib/product-card';
 import { wireTiles } from '../lib/add-to-cart';
@@ -453,60 +453,67 @@ function featured() {
 }
 
 /**
- * The carousel at the top: one big slide per box type. Swipe / scroll (scroll-snap), arrows, dots; plays by itself every
- * 6 s, pausing while the pointer or keyboard focus is on it, while the tab is hidden, or when motion is reduced.
+ * The box types at the top: three cards side by side (two on tablets, one and a bit on phones). Nothing moves by itself
+ * (owner's choice 30 Dec 2026); the arrows, dots or a swipe bring the next ones.
  */
 function carousel() {
   const root = document.querySelector<HTMLElement>('[data-hc]');
   if (!root) return;
   const track = root.querySelector<HTMLElement>('[data-hc-track]')!;
-  const slides = [...root.querySelectorAll<HTMLElement>('[data-hc-slide]')];
+  const all = [...root.querySelectorAll<HTMLElement>('[data-hc-slide]')];
+  let slides = all.filter((s) => !s.hidden);
   const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-hc-dot]')];
-  const at = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
-  const go = (i: number) => {
-    const n = (i + slides.length) % slides.length;
-    track.scrollTo({ left: n * track.clientWidth, behavior: reduced() ? 'auto' : 'smooth' });
-  };
+  const prev = root.querySelector<HTMLButtonElement>('[data-hc-prev]')!;
+  const next = root.querySelector<HTMLButtonElement>('[data-hc-next]')!;
+  const step = () => (slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : track.clientWidth) || 1;
+  /** Cards that fit side by side. */
+  const per = () => Math.max(1, Math.floor((track.clientWidth + 24) / step()));
+  const end = () => track.scrollWidth - track.clientWidth;
+  const at = () => (track.scrollLeft >= end() - 2 ? slides.length - per() : Math.round(track.scrollLeft / step()));
+  const go = (i: number) => track.scrollTo({ left: Math.min(end(), Math.max(0, i) * step()), behavior: reduced() ? 'auto' : 'smooth' });
   const mark = () => {
     const i = at();
-    dots.forEach((d, k) => (k === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
-    slides.forEach((s, k) => (s.inert = k !== i));
+    const n = per();
+    // one dot for each group of cards
+    dots.forEach((d, k) => {
+      d.hidden = k % n !== 0 || k >= slides.length;
+      if (Math.ceil(i / n) === k / n) d.setAttribute('aria-current', 'true');
+      else d.removeAttribute('aria-current');
+    });
+    prev.disabled = i <= 0;
+    next.disabled = i >= slides.length - n;
   };
-  let tick = 0, settle = 0;
-  track.addEventListener('scroll', () => {
+  let tick = 0;
+  const later = () => {
     cancelAnimationFrame(tick);
     tick = requestAnimationFrame(mark);
-    // always come to rest exactly on one slide (an interrupted swipe or scroll can stop part-way)
-    clearTimeout(settle);
-    settle = window.setTimeout(() => {
-      const target = at() * track.clientWidth;
-      if (Math.abs(track.scrollLeft - target) > 1) track.scrollTo({ left: target, behavior: reduced() ? 'auto' : 'smooth' });
-    }, 160);
+  };
+  track.addEventListener('scroll', later, { passive: true });
+  addEventListener('resize', later);
+  // whole groups, also when the arrow is pressed again while the cards still move
+  let goal: number | null = null;
+  const turn = (by: 1 | -1) => {
+    const n = per();
+    const page = Math.ceil((goal ?? at()) / n) + by;
+    goal = Math.min(Math.ceil(slides.length / n) - 1, Math.max(0, page)) * n;
+    go(goal);
+  };
+  let still = 0;
+  track.addEventListener('scroll', () => {
+    clearTimeout(still);
+    still = window.setTimeout(() => (goal = null), 200);
   }, { passive: true });
-  root.querySelector('[data-hc-prev]')!.addEventListener('click', () => go(at() - 1));
-  root.querySelector('[data-hc-next]')!.addEventListener('click', () => go(at() + 1));
+  prev.addEventListener('click', () => turn(-1));
+  next.addEventListener('click', () => turn(1));
   dots.forEach((d, k) => d.addEventListener('click', () => go(k)));
-  root.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') go(at() + 1);
-    if (e.key === 'ArrowLeft') go(at() - 1);
-  });
-  let paused = false;
-  const pause = (on: boolean) => () => (paused = on);
-  root.addEventListener('pointerenter', pause(true));
-  root.addEventListener('pointerleave', pause(false));
-  root.addEventListener('focusin', pause(true));
-  root.addEventListener('focusout', pause(false));
-  track.addEventListener('touchstart', pause(true), { passive: true });
-  // Only slide by itself while the carousel is on screen and the page is not being scrolled: a programmatic smooth
-  // scroll of the track would otherwise interrupt the page's own smooth scrolling (anchor links, scrollIntoView).
-  let onScreen = true, pageScrolled = 0;
-  new IntersectionObserver(([e]) => (onScreen = e.isIntersecting), { threshold: 0.6 }).observe(root);
-  addEventListener('scroll', () => (pageScrolled = performance.now()), { passive: true });
-  setInterval(() => {
-    if (paused || document.hidden || reduced() || !onScreen || performance.now() - pageScrolled < 1500) return;
-    go(at() + 1);
-  }, 6000);
   mark();
+  // the kinds of tape the owner sells now (admin → Products), three at most
+  void priceList().then(({ shop }) => {
+    const on = tapeTypesOn(shop.rules).map((t) => t.id as string).slice(0, 3);
+    all.forEach((s) => s.dataset.hcTape && (s.hidden = !on.includes(s.dataset.hcTape)));
+    slides = all.filter((s) => !s.hidden);
+    mark();
+  });
 }
 
 export function initHome() {

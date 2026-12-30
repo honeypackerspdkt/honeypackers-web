@@ -16,7 +16,7 @@ const swap = async (svg: SVGSVGElement) => {
   if (![l, w, h, yaw, pitch].every(Number.isFinite) || !(l > 0 && w > 0 && h > 0)) return void svg.setAttribute('data-carton-ready', '');
   lib ??= import('../lib/carton3d').then((m) => (m.setCartonLogo(CARTON_LOGO), m));
   try {
-    const url = await (await lib).snapshot({ length: l, width: w, height: h }, { yaw, pitch }, { colour: look.includes('white') ? 'white' : 'brown', mailer: look.includes('mailer') });
+    const url = await (await lib).snapshot({ length: l, width: w, height: h }, { yaw, pitch }, { colour: look.includes('white') ? 'white' : 'brown', mailer: look.includes('mailer'), open: look.includes('open') });
     if (url) svg.innerHTML = `<image href="${url}" x="0" y="0" width="360" height="290"/>`;
   } finally {
     svg.setAttribute('data-carton-ready', ''); // shows the picture, or the drawn box if 3D failed

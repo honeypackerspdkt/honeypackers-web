@@ -1,10 +1,11 @@
 import { calcBox } from '@honeypackers/box-core/calc';
 import { defaultView } from '@honeypackers/box-core/box3d';
-import { colourLabel, colourOf, type ProductGroup } from '@honeypackers/box-core/product-groups';
+import { colourLabel, colourOf, pieceWord, tapeTypeLabel, type ProductGroup } from '@honeypackers/box-core/product-groups';
 import type { Product } from '@honeypackers/box-core/types';
 import { BOX_H, BOX_W, boxSvgInner, cartonData } from './box-svg';
 import { hasSize, nameIn, sizeText } from './units';
 import { fromPrice, lookOf } from './catalog';
+import { tapeSvg } from './tape-svg';
 
 /** Shop tile for a product (built at build time and again in the browser with live data). */
 const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,18 +34,19 @@ export function productTile(g: ProductGroup, href: string, show: { buy?: boolean
   const allOut = g.variants.every((v) => v.spec.soldOut);
   // the size shows once (owner's choice 26 Dec 2026): in the name, or here when the name has none ("A3 photo frame box")
   const name = nameIn(g.name, p.spec);
-  const facts = [hasSize(name) ? '' : sizeText(p.spec, '×'), many ? colours.join(' / ') : r.bs > 0 ? `BS ${r.bs}` : ''].filter(Boolean);
-  const opts = p.packs.map((k) => `<option value="${k.qty}">${k.qty.toLocaleString('en-IN')} boxes · ${rs(k.price)}</option>`).join('');
+  const tape = p.spec.tape;
+  const facts = tape ? [sizeText(p.spec, ' × ')] : [hasSize(name) ? '' : sizeText(p.spec, '×'), many ? colours.join(' / ') : r.bs > 0 ? `BS ${r.bs}` : ''].filter(Boolean);
+  const opts = p.packs.map((k) => `<option value="${k.qty}">${k.qty.toLocaleString('en-IN')} ${pieceWord(p, k.qty)} · ${rs(k.price)}</option>`).join('');
   return `<article class="tile" data-product="${esc(p.id)}">
     <a class="tile__media" href="${href}" aria-label="${esc(name)}">
-      <svg viewBox="0 0 ${BOX_W} ${BOX_H}" aria-hidden="true" class="box3d${p.spec.colour === 'white' ? ' box3d--white' : ''}" data-carton="${cartonData({ length: p.spec.length, width: p.spec.width, height: p.spec.height }, defaultView, lookOf(p))}">${boxSvgInner({ length: p.spec.length, width: p.spec.width, height: p.spec.height }, defaultView, false)}</svg>
-      <span class="tile__tag">${plies.join(' / ')} ply</span>
+      ${tape ? tapeSvg(tape) : `<svg viewBox="0 0 ${BOX_W} ${BOX_H}" aria-hidden="true" class="box3d${p.spec.colour === 'white' ? ' box3d--white' : ''}" data-carton="${cartonData({ length: p.spec.length, width: p.spec.width, height: p.spec.height }, defaultView, lookOf(p))}">${boxSvgInner({ length: p.spec.length, width: p.spec.width, height: p.spec.height }, defaultView, false)}</svg>`}
+      <span class="tile__tag">${tape ? tapeTypeLabel(tape.type) : `${plies.join(' / ')} ply`}</span>
       ${allOut || (!many && st.cls === 'stock-low') ? `<span class="tile__tag tile__tag--stock">${allOut ? 'Out of stock' : esc(st.text)}</span>` : ''}
     </a>
     <div class="tile__body">
       <a class="tile__name" href="${href}">${esc(name)}</a>
       <span class="tile__spec">${facts.join(' · ')}</span>
-      <span class="tile__price">from ${rs(Math.min(...versions.map(fromPrice)))} <small>/ box</small></span>
+      <span class="tile__price">from ${rs(Math.min(...versions.map(fromPrice)))} <small>/ ${pieceWord(p)}</small></span>
       ${many ? `<a class="btn ${allOut ? 'btn--ghost' : 'btn--primary'} btn--sm tile__now" href="${href}">${allOut ? 'View box' : 'Choose options'}</a>` : `<div class="tile__buy">
         <select data-pack aria-label="Pack size">${opts}</select>
         <button class="btn btn--primary btn--sm" type="button" data-add ${st.out ? 'disabled' : ''}>${st.out ? 'Out of stock' : 'Add'}</button>

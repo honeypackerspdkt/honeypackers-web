@@ -1,19 +1,9 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-} from "react";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AXIS_NAMES,
-  clampPitch,
   defaultView,
   dimensionLines,
   project,
-  type View,
 } from "@honeypackers/box-core/box3d";
 import { inchesOf, sizeText, unit as shownUnit } from "@honeypackers/box-core/units";
 import { num } from "./lib/format";
@@ -42,16 +32,12 @@ const hasWebgl = () => {
   }
 };
 
-const reducedMotion = () =>
-  typeof matchMedia === "function" &&
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /**
- * A box you can turn with a finger or the mouse. The length, width and height stay drawn outside the box
- * (always upright and readable) while it rotates.
- * The box itself is the realistic 3D carton (lib/carton3d.ts, three.js, same as honeypackers.in): a canvas behind this
- * SVG, which then draws only the size lines and takes the drag. Until three.js has loaded nothing is drawn (so the
- * flat box never flashes first); without WebGL, or if it does not load within 5 s, the flat SVG box is drawn instead.
+ * A still picture of the box with its length, width and height drawn outside it. It changes with the size; it does not
+ * turn (owner, 30 Dec 2026: staff need the calculation, a plain picture is enough).
+ * The box itself is the realistic carton (lib/carton3d.ts, three.js, same as honeypackers.in): a canvas behind this SVG,
+ * which then draws only the size lines. Until three.js has loaded nothing is drawn (so the flat box never flashes first);
+ * without WebGL, or if it does not load within 5 s, the flat SVG box is drawn instead.
  */
 export function Box3D({
   length,
@@ -65,9 +51,7 @@ export function Box3D({
   /** The size as sold in inches, when it has one. */
   inch?: [number, number, number];
 }) {
-  const [view, setView] = useState<View>(defaultView);
-  const [spin, setSpin] = useState(false);
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const view = defaultView;
   const empty = !(length > 0 && width > 0 && height > 0);
   const dims = empty ? SAMPLE : { length, width, height };
   const svgRef = useRef<SVGSVGElement>(null);
@@ -110,56 +94,10 @@ export function Box3D({
     if (cv) cv.style.opacity = empty ? "0.4" : "1";
   }, [gl, dims.length, dims.width, dims.height, view, empty]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!spin || reducedMotion()) return;
-    let raf = 0;
-    let last = performance.now();
-    const tick = (t: number) => {
-      const dt = Math.min(50, t - last);
-      last = t;
-      if (!drag.current) setView((v) => ({ ...v, yaw: v.yaw + dt * 0.0006 }));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [spin]);
-
   const scene = useMemo(() => {
     const pr = project(dims, view, RADIUS, CX, CY);
     return { pr, dim: dimensionLines(pr, { x: CX, y: CY }, 15) };
   }, [dims.length, dims.width, dims.height, view]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const down = (e: PointerEvent<SVGSVGElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY };
-  };
-  const move = (e: PointerEvent<SVGSVGElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    drag.current = { x: e.clientX, y: e.clientY };
-    setView((v) => ({
-      yaw: v.yaw + dx * 0.012,
-      pitch: clampPitch(v.pitch + dy * 0.012),
-    }));
-  };
-  const up = () => {
-    drag.current = null;
-  };
-  const key = (e: KeyboardEvent<SVGSVGElement>) => {
-    const step = 0.12;
-    const d: Record<string, [number, number]> = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
-    };
-    const k = d[e.key];
-    if (!k) return;
-    e.preventDefault();
-    setView((v) => ({ yaw: v.yaw + k[0], pitch: clampPitch(v.pitch + k[1]) }));
-  };
 
   const { pr, dim } = scene;
   const size = { length, width, height, inch };
@@ -182,22 +120,12 @@ export function Box3D({
           className={`block w-full select-none ${
             empty && gl === "off" ? "opacity-40" : ""
           }`}
-          style={{
-            touchAction: "none",
-            cursor: drag.current ? "grabbing" : "grab",
-          }}
           role="img"
-          tabIndex={0}
           aria-label={
             empty
-              ? "3D box preview. Enter length, width and height."
-              : `3D box ${sizeText(size, " by ")}. Drag or use arrow keys to rotate.`
+              ? "Box picture. Enter length, width and height."
+              : `Picture of a box ${sizeText(size, " by ")}`
           }
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={up}
-          onKeyDown={key}
         >
           {gl === "off" && (
             <>
@@ -332,28 +260,6 @@ export function Box3D({
             Enter length, width and height to see the box.
           </p>
         )}
-        <div className="absolute right-2 top-2 z-10 flex gap-1">
-          <button
-            type="button"
-            className="grid size-9 place-items-center rounded-full bg-card/80 text-foreground ring-1 ring-border backdrop-blur active:bg-muted"
-            aria-label={spin ? "Stop turning" : "Turn automatically"}
-            aria-pressed={spin}
-            onClick={() => setSpin((s) => !s)}
-          >
-            {spin ? <Pause size={16} /> : <Play size={16} />}
-          </button>
-          <button
-            type="button"
-            className="grid size-9 place-items-center rounded-full bg-card/80 text-foreground ring-1 ring-border backdrop-blur active:bg-muted"
-            aria-label="Reset view"
-            onClick={() => {
-              setSpin(false);
-              setView(defaultView);
-            }}
-          >
-            <RotateCcw size={16} />
-          </button>
-        </div>
       </div>
       <div className="tnum flex items-center justify-between gap-2 border-t border-border/60 px-4 py-2.5 text-[12.5px] text-muted-foreground">
         <span>
@@ -362,7 +268,6 @@ export function Box3D({
           </b>{" "}
           (L × W × H, inside)
         </span>
-        <span className="shrink-0">Drag to rotate</span>
       </div>
     </div>
   );

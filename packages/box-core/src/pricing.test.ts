@@ -196,7 +196,7 @@ describe('standard products cart', () => {
     );
     expect(c.lines).toEqual([]);
     expect(c.problems.map((p) => p.message)).toEqual([
-      'This box is no longer sold online.',
+      'This product is no longer sold online.',
       '3 ply 300×200×150: this pack size is no longer available.',
       '3 ply 300×200×150: choose between 1 and 1000 packs.',
     ]);

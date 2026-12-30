@@ -4,14 +4,14 @@ import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
 import { groupHref } from '../lib/catalog';
-import { BOX_KINDS, groupProducts } from '@honeypackers/box-core/product-groups';
+import { SHOP_KINDS, TAPE_TYPES, groupProducts } from '@honeypackers/box-core/product-groups';
+import { tapeHref } from '../site';
 import { icon } from '../lib/icons';
 
 const { products, source } = await loadProducts(liveConfig());
 const groups = groupProducts(products);
 const built = new Set(groups.map((g) => g.slug));
-const kinds = BOX_KINDS.filter((k) => groups.some((g) => g.kind === k.id));
-const plies = [...new Set(products.map((p) => p.ply))].sort();
+const kinds = SHOP_KINDS.filter((k) => groups.some((g) => g.kind === k.id));
 ---
 
 <Base title="Shop corrugated boxes" description="Buy 3, 5 and 7 ply corrugated boxes in packs online. See price per box, strength (BS) and weight; GST invoice with every order.">
@@ -19,18 +19,36 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
     <div class="shop-head">
       <div>
         <h1>Shop boxes</h1>
-        <p class="muted" style="margin:4px 0 0" ><span data-count>{groups.length}</span> ready sizes · need another size? <a href="/custom-box/">Custom size</a></p>
+        <p class="muted" style="margin:4px 0 0" data-sizes-line><span data-count>{groups.filter((g) => g.kind !== 'tape').length}</span> ready sizes · need another size? <a href="/custom-box/">Custom size</a></p>
       </div>
     </div>
     {source === 'sample' && <p class="notice" data-sample-note>These are <strong>sample products and prices</strong> while our shop is being set up.</p>}
     <div class="chips shop-kinds" role="radiogroup" aria-label="Box type" data-kind hidden={kinds.length < 2}>
-      <label><input type="radio" name="kind" value="" checked /><span>All boxes</span></label>
-      {BOX_KINDS.map((k) => <label hidden={!kinds.includes(k)}><input type="radio" name="kind" value={k.id} /><span>{k.label}</span></label>)}
+      <label><input type="radio" name="kind" value="" checked /><span>All</span></label>
+      {SHOP_KINDS.map((k) => <label hidden={k.id !== 'tape' && !kinds.includes(k)}><input type="radio" name="kind" value={k.id} /><span>{k.label}</span></label>)}
     </div>
+    <div class="chips shop-kinds" role="radiogroup" aria-label="Kind of tape" data-tape hidden>
+      <label><input type="radio" name="tape" value="" checked /><span>All tape</span></label>
+      {TAPE_TYPES.map((t) => <label><input type="radio" name="tape" value={t.id} /><span>{t.label}</span></label>)}
+    </div>
+    <form class="finder" data-finder aria-label="Find a box by size">
+      <strong>Find by size</strong>
+      <span class="finder__in">
+        {(['l', 'w', 'h'] as const).map((k, i) => <Fragment>{i > 0 && <i aria-hidden="true">×</i>}<input class="input" name={k} type="number" inputmode="decimal" min="0.5" step="any" required placeholder={['Length', 'Width', 'Height'][i]} aria-label={['Length', 'Width', 'Height'][i]} /></Fragment>)}
+        <span data-finder-unit>inch</span>
+      </span>
+      <button class="btn btn--primary btn--sm" type="submit">Find box</button>
+      <button class="btn btn--ghost btn--sm" type="button" data-finder-clear hidden>Clear</button>
+    </form>
+    <p class="notice" data-finder-note aria-live="polite" hidden></p>
     <div class="toolbar">
       <div class="chips" role="radiogroup" aria-label="Filter by ply" data-ply>
         <label><input type="radio" name="ply" value="" checked /><span>All</span></label>
         {[3, 5, 7].map((p) => <label><input type="radio" name="ply" value={p} /><span>{p} ply</span></label>)}
+      </div>
+      <div class="chips" role="radiogroup" aria-label="Filter by colour" data-colour>
+        <label><input type="radio" name="colour" value="" checked /><span>Any colour</span></label>
+        {(['brown', 'white'] as const).map((c) => <label><input type="radio" name="colour" value={c} /><span><i class={`opt__dot opt__dot--${c}`}></i>{c === 'white' ? 'White' : 'Brown'}</span></label>)}
       </div>
       <select data-sort aria-label="Sort">
         <option value="">Recommended</option>
@@ -43,15 +61,18 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
     </div>
     <div class="tiles" data-tiles set:html={groups.map((g) => productTile(g, groupHref(g, built))).join('')} />
     <p class="card" data-none hidden>No boxes match. <a href="/custom-box/">Price any size</a> instead.</p>
-    {plies.length === 0 && <p class="card">No ready sizes online right now. <a href="/custom-box/">Price your box</a> or <a href="/contact/">send an enquiry</a>.</p>}
+    <p class="card" data-none-tape hidden><strong data-tape-name>Tape</strong>: prices are not online yet. Tell us the size and quantity and <a href={tapeHref()} data-tape-ask>ask for a price</a>.</p>
+    {products.length === 0 && <p class="card">No ready sizes online right now. <a href="/custom-box/">Price your box</a> or <a href="/contact/">send an enquiry</a>.</p>}
   </section>
 </Base>
 
 <script>
-  import { boxKind, colourOf, groupProducts, type ProductGroup } from '@honeypackers/box-core/product-groups';
-  import type { Product } from '@honeypackers/box-core/types';
-  import { inchesOf } from '../lib/units';
-  import { catalog, fromPrice, groupHref } from '../lib/catalog';
+  import { boxKind, colourOf, groupProducts, tapeTypeLabel, tapeTypesOn, type ProductGroup } from '@honeypackers/box-core/product-groups';
+  import type { Product, TapeType } from '@honeypackers/box-core/types';
+  import { closestBoxes, isSameSize } from '../lib/find-box';
+  import { inchesOf, sizeText, toInch, toMm, unit } from '../lib/units';
+  import { tapeHref } from '../site';
+  import { catalog, fromPrice, groupHref, priceList } from '../lib/catalog';
   import { productTile } from '../lib/product-card';
   import { wireTiles } from '../lib/add-to-cart';
 
@@ -72,10 +93,46 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
   const kindInput = root.querySelector<HTMLInputElement>(`[data-kind] input[value="${CSS.escape(params.get('kind') || '')}"]`);
   if (kindInput) kindInput.checked = true;
 
+  const colourInput = root.querySelector<HTMLInputElement>(`[data-colour] input[value="${CSS.escape(params.get('colour') || '')}"]`);
+  if (colourInput) colourInput.checked = true;
+
+  // find by size: the size asked for is kept in mm; the boxes show in whichever unit the switch says
+  const finder = root.querySelector<HTMLFormElement>('[data-finder]')!;
+  const finderIn = [...finder.querySelectorAll<HTMLInputElement>('input')];
+  const finderNote = root.querySelector<HTMLElement>('[data-finder-note]')!;
+  const fromUrl = (params.get('size') || '').split('x').map(Number);
+  let want = fromUrl.length === 3 && fromUrl.every((n) => n > 0 && n <= 5000) ? { length: fromUrl[0], width: fromUrl[1], height: fromUrl[2] } : null;
+  const paintFinder = () => {
+    finder.querySelector('[data-finder-unit]')!.textContent = unit() === 'in' ? 'inch' : 'mm';
+    if (want) [want.length, want.width, want.height].forEach((mm, i) => (finderIn[i].value = String(unit() === 'in' ? toInch(mm) : mm)));
+  };
+  finder.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const [length, width, height] = finderIn.map((i) => (unit() === 'in' ? toMm(Number(i.value)) : Math.round(Number(i.value))));
+    if (!(length > 0 && width > 0 && height > 0)) return;
+    want = { length, width, height };
+    // look through every box, not only the ones the other filters left
+    qInput.value = '';
+    root.querySelectorAll<HTMLInputElement>('.chips input[value=""]').forEach((i) => (i.checked = true));
+    render();
+  });
+  finder.querySelector('[data-finder-clear]')!.addEventListener('click', () => {
+    want = null;
+    finder.reset();
+    render();
+  });
+  paintFinder();
+
+  // kinds of tape: a row of its own in the Tape category; the owner switches kinds on and off in the admin
+  const tapeRow = root.querySelector<HTMLElement>('[data-tape]')!;
+  const tapeInput = tapeRow.querySelector<HTMLInputElement>(`input[value="${CSS.escape(params.get('tape') || '')}"]`);
+  if (tapeInput) tapeInput.checked = true;
+  tapeRow.addEventListener('change', () => render());
+
   const volume = (p: Product) => p.spec.length * p.spec.width * p.spec.height;
   const matches = (p: Product, q: string) => {
     if (!q) return true;
-    const hay = `${p.name} ${p.description} ${boxKind(p.spec.kind)?.label ?? ''} ${p.spec.colour ? colourOf(p) : ''} ${p.ply} ply ${p.spec.length}x${p.spec.width}x${p.spec.height} ${p.spec.length}×${p.spec.width}×${p.spec.height} ${inchesOf(p.spec).join('x')} inch`.toLowerCase();
+    const hay = `${p.name} ${p.description} ${boxKind(p.spec.kind)?.label ?? ''} ${p.spec.colour ? colourOf(p) : ''} ${p.spec.tape ? `tape ${tapeTypeLabel(p.spec.tape.type)} ${p.spec.tape.colour} ${p.spec.tape.width} mm ${p.spec.tape.metres} m` : `${p.ply} ply`} ${p.spec.length}x${p.spec.width}x${p.spec.height} ${p.spec.length}×${p.spec.width}×${p.spec.height} ${inchesOf(p.spec).join('x')} inch`.toLowerCase();
     return q.toLowerCase().replace(/×/g, 'x').split(/\s+/).every((w) => hay.replace(/×/g, 'x').includes(w));
   };
 
@@ -84,35 +141,70 @@ const plies = [...new Set(products.map((p) => p.ply))].sort();
     const plyV = root.querySelector<HTMLInputElement>('[data-ply] input:checked')?.value || '';
     const sort = sortSel.value;
     const kind = root.querySelector<HTMLInputElement>('[data-kind] input:checked')?.value || '';
+    const colour = root.querySelector<HTMLInputElement>('[data-colour] input:checked')?.value || '';
+    const isTapes = kind === 'tape'; // size finder, ply and colour are about boxes
+    const tape = isTapes ? tapeRow.querySelector<HTMLInputElement>('input:checked')?.value || '' : '';
+    tapeRow.hidden = !isTapes;
+    root.querySelector('h1')!.textContent = isTapes ? 'Shop tape' : 'Shop boxes';
+    root.querySelector<HTMLElement>('[data-sizes-line]')!.hidden = isTapes;
+    [finder, root.querySelector<HTMLElement>('[data-ply]')!, root.querySelector<HTMLElement>('[data-colour]')!].forEach((el) => (el.hidden = isTapes));
+    if (isTapes) want = null;
+    const pool = want ? closestBoxes(groups, want) : groups;
     // a box stays when at least one of its versions matches; the tile prices and opens the matching ones
-    const list = groups.filter((g) => !kind || g.kind === kind).map((g) => ({ g, vs: g.variants.filter((p) => (!plyV || String(p.ply) === plyV) && matches(p, q)) })).filter((x) => x.vs.length > 0);
+    const list = pool.filter((g) => (!kind || g.kind === kind) && (!tape || g.variants[0].spec.tape?.type === tape)).map((g) => ({ g, vs: g.variants.filter((p) => (isTapes || !plyV || (!p.spec.tape && String(p.ply) === plyV)) && (isTapes || !colour || (p.spec.colour && colourOf(p) === colour)) && matches(p, q)) })).filter((x) => x.vs.length > 0);
     const low = (x: { vs: Product[] }) => Math.min(...x.vs.map(fromPrice));
     if (sort === 'price-asc') list.sort((a, b) => low(a) - low(b));
     if (sort === 'price-desc') list.sort((a, b) => low(b) - low(a));
     if (sort === 'size-asc') list.sort((a, b) => volume(a.vs[0]) - volume(b.vs[0]));
     if (sort === 'size-desc') list.sort((a, b) => volume(b.vs[0]) - volume(a.vs[0]));
     tiles.innerHTML = list.map(({ g, vs }) => productTile(g, groupHref(g, built, vs[0]), { versions: vs })).join('');
-    root.querySelector<HTMLElement>('[data-none]')!.hidden = list.length > 0 || groups.length === 0;
+    // a category with nothing in it yet: tape is sold by enquiry until it is added in the admin
+    const tapeSoon = isTapes && !q && !list.length;
+    if (tapeSoon) {
+      const what = tape ? tapeTypeLabel(tape as TapeType) : 'Tape';
+      root.querySelector('[data-tape-name]')!.textContent = what;
+      root.querySelector<HTMLAnchorElement>('[data-tape-ask]')!.href = tapeHref(what);
+    }
+    root.querySelector<HTMLElement>('[data-none-tape]')!.hidden = !tapeSoon;
+    root.querySelector<HTMLElement>('[data-none]')!.hidden = tapeSoon || list.length > 0 || groups.length === 0;
+    finder.querySelector<HTMLElement>('[data-finder-clear]')!.hidden = !want;
+    finderNote.hidden = !want;
+    if (want) {
+      const same = list.some((x) => isSameSize(x.g.variants[0].spec, want!));
+      finderNote.innerHTML = `${same ? 'We have this size ready. Close sizes are shown too.' : `No ready box is exactly ${sizeText(want)}. These are the closest.`} <a href="/custom-box/?l=${want.length}&w=${want.width}&h=${want.height}">Price exactly ${sizeText(want)}</a>`;
+    }
     const u = new URLSearchParams();
     if (q) u.set('q', q);
     if (kind) u.set('kind', kind);
-    if (plyV) u.set('ply', plyV);
+    if (tape) u.set('tape', tape);
+    if (plyV && !isTapes) u.set('ply', plyV);
+    if (colour && !isTapes) u.set('colour', colour);
+    if (want) u.set('size', `${want.length}x${want.width}x${want.height}`);
     if (sort) u.set('sort', sort);
     history.replaceState(null, '', `${location.pathname}${u.size ? `?${u}` : ''}`);
+    window.dispatchEvent(new CustomEvent('shop-filter'));
   }
 
   root.querySelector('[data-ply]')!.addEventListener('change', render);
   root.querySelector('[data-kind]')!.addEventListener('change', render);
-  window.addEventListener('unit-change', () => groups.length && render());
+  root.querySelector('[data-colour]')!.addEventListener('change', render);
+  window.addEventListener('unit-change', () => (paintFinder(), groups.length && render()));
   sortSel.addEventListener('change', render);
   qInput.addEventListener('input', render);
   wireTiles(tiles);
-  void catalog().then((r) => {
+  void Promise.all([catalog(), priceList()]).then(([r, { shop }]) => {
+    const on = new Set<string>(tapeTypesOn(shop.rules).map((t) => t.id));
+    tapeRow.querySelectorAll<HTMLInputElement>('input').forEach((i) => (i.parentElement!.hidden = Boolean(i.value) && !on.has(i.value)));
+    // a kind that was switched off: show all tape instead
+    if (tapeRow.querySelector<HTMLInputElement>('input:checked')?.parentElement?.hidden) tapeRow.querySelector<HTMLInputElement>('input')!.checked = true;
+    // every kind off: no Tape category
+    const tapeOn = on.size > 0;
+    document.querySelectorAll<HTMLElement>('[data-kind] input[value="tape"]').forEach((i) => (i.parentElement!.hidden = !tapeOn));
     groups = groupProducts(r.products);
-    root.querySelector('[data-count]')!.textContent = String(groups.length);
+    root.querySelector('[data-count]')!.textContent = String(groups.filter((g) => g.kind !== 'tape').length);
     const here = new Set(groups.map((g) => g.kind).filter(Boolean));
     root.querySelector<HTMLElement>('[data-kind]')!.hidden = here.size < 2;
-    root.querySelectorAll<HTMLInputElement>('[data-kind] input').forEach((i) => (i.parentElement!.hidden = Boolean(i.value) && !here.has(i.value)));
+    root.querySelectorAll<HTMLInputElement>('[data-kind] input').forEach((i) => (i.parentElement!.hidden = Boolean(i.value) && !(i.value === 'tape' && tapeOn) && !here.has(i.value)));
     if (r.source === 'live') root.querySelector('[data-sample-note]')?.remove();
     render();
   });

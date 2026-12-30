@@ -1,10 +1,10 @@
+import { Box3D } from '../Box3D';
 import { lengthsText, nameIn, specText } from '@honeypackers/box-core/units';
 import { SizeInput, UnitSwitch, withSide } from '../unit';
 import { useMemo, useState } from 'react';
 import { Bookmark, Layers, PackagePlus, RotateCcw, Share2 } from 'lucide-react';
 import { usePerms, useStore } from '../store';
 import { useNav } from '../nav';
-import { Box3D } from '../Box3D';
 import { calcBox, emptyLayers, estimate, isFlute, layerName } from '@honeypackers/box-core/calc';
 import { money, num } from '../lib/format';
 import { boxSpecText, shareText } from '../lib/share';
@@ -141,7 +141,7 @@ export function Calculator({ boxId, customerId: initialCustomer }: { boxId?: str
           </div>
         </Section>
 
-        <Section title="3D view">
+        <Section title="Box picture">
           <Box3D length={spec.length} width={spec.width} height={spec.height} inch={spec.inch} />
         </Section>
 

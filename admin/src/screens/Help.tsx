@@ -25,10 +25,6 @@ const GROUPS: { title: string; items: Qa[] }[] = [
         a: 'Open Calculator, enter the inner length, width and height in inches or mm (use the inch / mm switch in the sidebar, or under More on a phone), pick the ply and the paper (GSM, BF and price per kg). You get the box weight, bursting strength, cut size, deckle, sheets and paper cost straight away. Then set quantity, overhead, profit and GST to see the price per box and the total.',
       },
       {
-        q: 'What do the 3D box and its numbers show?',
-        a: 'The 3D box is drawn from your inner size. Drag it (or use the arrow keys) to turn it; L, W and H are drawn outside the box and stay readable from every angle. The play button turns it slowly and the reset button brings back the first view. It appears while you create a box and in every saved box.',
-      },
-      {
         q: 'Can I save a box and reuse it?',
         a: 'Yes. Tap Save box, give it a name and, if you like, a customer. Saved boxes are under More → Saved boxes and on the customer’s page. From a saved box you can create an order in one tap.',
       },

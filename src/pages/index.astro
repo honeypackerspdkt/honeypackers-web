@@ -4,9 +4,12 @@ import { loadProducts } from '../lib/products';
 import { liveConfig } from '../lib/price-list';
 import { productTile } from '../lib/product-card';
 import { groupHref } from '../lib/catalog';
-import { boxImg, DIECUT_HREF, PRINTED_HREF, productMenu, site, waHref } from '../site';
-import { fromPrice } from '../lib/catalog';
-import { groupProducts } from '@honeypackers/box-core/product-groups';
+import { boxImg, DIECUT_HREF, PRINTED_HREF, site, slideMenu, waHref } from '../site';
+import { fromPrice, lookOf } from '../lib/catalog';
+import { BOX_H, BOX_W, boxSvgInner, cartonData } from '../lib/box-svg';
+import { tapeSvg } from '../lib/tape-svg';
+import { defaultView } from '@honeypackers/box-core/box3d';
+import { BOX_KINDS, groupProducts, pieceWord, TAPE_TYPES } from '@honeypackers/box-core/product-groups';
 import { icon } from '../lib/icons';
 import '../styles/home.css';
 
@@ -19,21 +22,58 @@ const featured = groups;
 const showHero = false;
 const words = site.name.toUpperCase().split(/\s+/);
 
-const plies = new Set(products.map((p) => p.ply));
+const plies = new Set(products.filter((p) => !p.spec.tape).map((p) => p.ply));
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Carousel: one big slide per box type (the Products menu), with the lowest box price where ready sizes exist. */
 const slideTone = ['peach', 'cream', 'brown', 'cream', 'peach', 'brown'];
-const slides = productMenu.flatMap((g) => g.items).map((it, i) => {
+const slides = slideMenu.flatMap((g) => g.items).map((it, i) => {
   const ply = Number(/ply=(\d)/.exec(it.href)?.[1] || 0);
-  const ready = ply ? products.filter((p) => p.ply === ply) : [];
+  const ready = ply ? products.filter((p) => !p.spec.tape && p.ply === ply) : [];
   const low = ready.length ? Math.min(...ready.map((p) => fromPrice(p))) : 0;
   return {
     ...it,
     tone: slideTone[i % slideTone.length],
     kicker: ply ? `${ply} ply corrugated` : g_kicker(it.img),
-    price: low ? `From ${inr(low)} a box` : 'Any size, priced instantly',
+    price: low ? `From ${inr(low)} a box` : it.img === 'diecut' ? 'Price on request' : 'Any size, priced instantly',
     stock: ready.length ? `${groupProducts(ready).length} ready size${groupProducts(ready).length === 1 ? '' : 's'} in packs` : 'Made to your size',
     cta: ply ? `Shop ${it.label}` : it.img === 'custom' ? 'Price your size' : it.img === 'diecut' ? 'Ask for a price' : 'Design & price',
+  };
+});
+/** Then the ready products, three at a time (owner's choice 30 Dec 2026), drawn as open 3D boxes; the size shown is a real one from the shop. */
+const kindNotes: Record<string, string> = {
+  ecommerce: 'Parcels for online orders',
+  bottle: 'Tall boxes for bottles',
+  produce: 'Strong boxes for fruit and vegetables',
+  mailer: 'The lid tucks in, no tape needed',
+  frame: 'Thin boxes for photo frames',
+  dates: 'Upright boxes for dates',
+};
+const tones = ['peach', 'cream', 'brown'];
+const kindSlides = Object.keys(kindNotes).flatMap((id) => {
+  const gs = groups.filter((g) => g.kind === id);
+  if (!gs.length) return [];
+  const all = gs.flatMap((g) => g.variants);
+  const p = gs[Math.floor((gs.length - 1) / 2)].variants[0];
+  const label = `${BOX_KINDS.find((k) => k.id === id)!.label} boxes`;
+  return [{
+    label,
+    href: `/shop/?kind=${id}`,
+    text: `${kindNotes[id]}. ${gs.length} ready size${gs.length === 1 ? '' : 's'} in packs.`,
+    price: all.every((v) => v.spec.soldOut) ? 'Out of stock now' : `From ${inr(Math.min(...all.filter((v) => !v.spec.soldOut).map(fromPrice)))} a box`,
+    dims: { length: p.spec.length, width: p.spec.width, height: p.spec.height },
+    look: lookOf(p),
+  }];
+});
+/** Tape: the first three kinds that are switched on in the admin (home.ts hides the others when the page opens). */
+const tapeSlides = TAPE_TYPES.map((t) => {
+  const ps = products.filter((p) => p.spec.tape?.type === t.id);
+  return {
+    id: t.id,
+    label: t.label,
+    href: `/shop/?kind=tape&tape=${t.id}`,
+    price: ps.length ? `From ${inr(Math.min(...ps.map(fromPrice)))} a ${pieceWord(ps[0])}` : 'Ask for a price',
+    text: { packing: 'For closing cartons. Brown, clear or white.', paper: 'Kraft paper tape for cartons.', printed: 'Tape with your own name or logo.', dispenser: 'Hand-held, for quick and neat taping.' }[t.id],
+    tape: { type: t.id, width: 48, metres: 65, grams: 0, colour: 'brown' as const },
   };
 });
 function g_kicker(img: string) {
@@ -126,13 +166,13 @@ const faqs = [
   </section>
   )}
 
-  <!-- top of the page: big sliding banners, one per box type (owner's choice 16 Dec 2026, in place of the 3D hero) -->
+  <!-- top of the page: box types as cards, three side by side like upack.in (owner's choice 30 Dec 2026; one big slide at a time before) -->
   <h1 class="visually-hidden">{site.name}: corrugated boxes, ready sizes and made to measure</h1>
   <section class="hc" data-hc aria-roledescription="carousel" aria-label="Box types">
     <div class="container hc__wrap">
       <div class="hc__track" data-hc-track tabindex="-1">
         {slides.map((sl, i) => (
-          <article class={`hc__slide hc__slide--${sl.tone}`} aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}: ${sl.label}`} data-hc-slide>
+          <article class={`hc__slide hc__slide--${sl.tone}`} aria-roledescription="slide" aria-label={sl.label} data-hc-slide>
             <div class="hc__text">
               <small>{sl.kicker}</small>
               <h2>{sl.label}</h2>
@@ -140,19 +180,44 @@ const faqs = [
               <b class="hc__price">{sl.price}</b>
               <div class="hc__acts">
                 <a class="hc__btn" href={sl.href}>{sl.cta} <span aria-hidden="true">→</span></a>
-                <a class="hc__link" href="/shop/">All boxes</a>
               </div>
             </div>
             <a class="hc__img" href={sl.href} tabindex="-1" aria-hidden="true">
-              <img src={boxImg(`${sl.img}-lg`)} alt="" width="1200" height="750" loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} decoding="async" />
+              <img src={boxImg(`${sl.img}-lg`)} alt="" width="1200" height="750" loading={i < 3 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : undefined} decoding="async" />
             </a>
           </article>
         ))}
+        {kindSlides.map((sl, i) => (
+          <article class={`hc__slide hc__slide--${tones[i % 3]}`} aria-roledescription="slide" aria-label={sl.label} data-hc-slide>
+            <div class="hc__text">
+              <small>Ready sizes</small>
+              <h2>{sl.label}</h2>
+              <p>{sl.text}</p>
+              <b class="hc__price">{sl.price}</b>
+              <div class="hc__acts"><a class="hc__btn" href={sl.href}>See sizes <span aria-hidden="true">→</span></a></div>
+            </div>
+            <a class="hc__img hc__img--draw" href={sl.href} tabindex="-1" aria-hidden="true">
+              <svg viewBox={`0 0 ${BOX_W} ${BOX_H}`} class:list={['box3d', { 'box3d--white': sl.look.colour === 'white' }]} data-carton={cartonData(sl.dims, defaultView, sl.look)} set:html={boxSvgInner(sl.dims, defaultView, false)} />
+            </a>
+          </article>
+        ))}
+        {tapeSlides.map((sl, i) => (
+          <article class={`hc__slide hc__slide--${tones[i % 3]}`} aria-roledescription="slide" aria-label={sl.label} data-hc-slide data-hc-tape={sl.id} hidden={i > 2}>
+            <div class="hc__text">
+              <small>Tape</small>
+              <h2>{sl.label}</h2>
+              <p>{sl.text}</p>
+              <b class="hc__price">{sl.price}</b>
+              <div class="hc__acts"><a class="hc__btn" href={sl.href}>See tape <span aria-hidden="true">→</span></a></div>
+            </div>
+            <a class="hc__img hc__img--draw" href={sl.href} tabindex="-1" aria-hidden="true" set:html={tapeSvg(sl.tape)} />
+          </article>
+        ))}
       </div>
-      <button class="hc__nav hc__nav--prev" type="button" data-hc-prev aria-label="Previous box type"><Fragment set:html={icon.arrow(20)} /></button>
-      <button class="hc__nav hc__nav--next" type="button" data-hc-next aria-label="Next box type"><Fragment set:html={icon.arrow(20)} /></button>
+      <button class="hc__nav hc__nav--prev" type="button" data-hc-prev aria-label="Previous box types"><Fragment set:html={icon.arrow(20)} /></button>
+      <button class="hc__nav hc__nav--next" type="button" data-hc-next aria-label="Next box types"><Fragment set:html={icon.arrow(20)} /></button>
       <div class="hc__dots" role="group" aria-label="Choose a box type">
-        {slides.map((sl, i) => <button type="button" data-hc-dot={i} aria-label={sl.label} aria-current={i === 0 ? 'true' : undefined}></button>)}
+        {[...slides, ...kindSlides, ...tapeSlides].map((_, i) => <button type="button" data-hc-dot={i} aria-label={`Show box types from ${i + 1}`} aria-current={i === 0 ? 'true' : undefined}></button>)}
       </div>
     </div>
   </section>

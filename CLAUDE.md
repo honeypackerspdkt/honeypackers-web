@@ -44,6 +44,7 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   `scripts/carton-tiles.ts` (loaded on every page by `Base.astro`: swaps each `svg[data-carton]` tile for a rendered picture
   when it nears the screen, one hidden renderer); `lib/carton-live.ts` (product page + custom box: live canvas behind the
   draggable SVG, which then draws only the size lines, `boxSvgInner(..., bare = true)`). Without WebGL the SVG / CSS boxes stay.
+  The calculator in the admin and BoxBook shows it as a still picture that follows L / W / H and never turns (owner, 30 Dec 2026: staff only need the calculation).
   The admin's Calculator (`admin/src/Box3D.tsx`) and the BoxBook repo use identical copies (`admin/src/lib/carton3d.ts`,
   `BoxBook/src/lib/carton3d.ts`): change all three together.
 - Theme: `lib/theme.ts` `brandColor(PUBLIC_BRAND_COLOR)` (presets or hex, darkened to 4.5:1 for white text); `Base.astro` sets `--brand`;
@@ -85,6 +86,19 @@ Overall plan: `admin/docs/online-business-plan.md`. Site, admin (`admin/`), data
   comma; page `/products/<group slug>/?v=<version slug>`). Products without a kind stay on their own page as before. The page swaps `[data-info]` in place when colour / ply
   changes (`product-page.ts`). Shop has box-type chips (`?kind=`). `spec.colour: 'white'` = white outside; kind `mailer` is drawn without tape, with a tuck-in lid
   (`CartonLook` in the 3 carton3d.ts copies). BF 0 = unknown: BS is not shown. Admin product form: box type, colour, GST, and "Keep" for a board that is not a price-list grade.
+- Menu and shop like upack.in, adapted (owner's choice 30 Dec 2026, by voice): Products drop-down ends with "By product" (the 6 `BOX_KINDS` + Tape); category links in the
+  menu bar (`barLinks` in `site.ts`, hidden at 1240 px and below). Shop: find by size (`?size=LxWxH` mm, `lib/find-box.ts`), colour filter; product page: bulk price /
+  print / change size links and similar boxes.
+- Boxes are shown open (owner's choice 30 Dec 2026): tiles (`cartonData` look `open`), product and custom size pages, menu pictures. `lib/box-open.ts` (`boxOpener`): click / Enter on the box or its
+  button closes it (tape on) and opens it. An open box is fitted by `CartonStage.ballFit` / `tightFit`; the size lines follow through `fitted()`. A design on the top keeps the custom box closed.
+  Mailer = die-cut with rolled side walls, a flap on each lid side and a round-cornered tuck flap (reference: upack.in).
+- Product page pictures (owner, 30 Dec 2026): Open | Closed (the same live 3D box) | Flat (`lib/flat-box.ts`: the cut and creased board, to scale). Arrows and small pictures switch them; a drag on the 3D box turns it.
+- Home top: `.hc` shows three box-type cards side by side, 2 on tablets, swipe on phones; nothing slides by itself (30 Dec 2026, replaces the one-by-one carousel described above).
+  Order: strength, type, then the ready products (`kindSlides`, live 3D pictures) and up to 3 kinds of tape that are switched on.
+- Products drop-down: By strength | By type | By product side by side. Product page shows only what is needed to order; technical details open in the "Box specs" popup (`specsHtml`), delivery check is folded.
+- Tape (30 Dec 2026; say "Tape", not "Tapes"; no masking tape): `spec.kind = 'tape'` + `spec.tape` (`TapeSpec`: type packing / paper / printed / dispenser), saved with ply 3 (database check) and never
+  shown as a ply. Kinds are switched on / off in the admin (Products → Tape on the website → `rules.tapeOff` in `price_rules`, no deploy needed): `isSold` hides them in `catalog()` and the server
+  refuses them. A kind without products shows "ask for a price". Drawn pictures: `lib/tape-svg.ts`. Always "48 mm × 65 m", also in inches.
 - mm / inch switch (owner's choice 26 Dec 2026): header, inch by default, remembered in localStorage `hp-unit`; `packages/box-core/src/units.ts` (`sizeText`, `nameIn`, `lengthsText`, event `unit-change`).
   Show every size through it. Data, prices and links stay in mm; `spec.inch` = the size as sold in inches (8×6×4), else converted to 1 decimal. The custom size page takes inches or mm.
   Admin too: `admin/src/unit.tsx` (`UnitSwitch` in the sidebar / More / Calculator / App settings → Appearance; `SizeInput` for every length field, `withSide`). New order lines are written in the

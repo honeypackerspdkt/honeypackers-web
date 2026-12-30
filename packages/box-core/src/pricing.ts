@@ -1,6 +1,6 @@
 import { calcBox, emptyLayers } from './calc';
 import { byRate, shareByRate, type RateAmount } from './gst';
-import type { BoxResult, BoxSpec, Ply, Product, ProductPack } from './types';
+import type { BoxResult, BoxSpec, Ply, Product, ProductPack, TapeType } from './types';
 
 /**
  * Web price list for custom boxes (Supabase `price_rules.rules`) and the maths that turns a
@@ -44,6 +44,8 @@ export interface PriceRules {
   /** Sizes in mm. maxDeckle / maxCut / maxQty of 0 (or missing maxQty) mean no limit. */
   limits: { minQty: number; maxQty?: number; maxDeckle: number; maxCut: number; minSide?: number };
   grades: Grade[];
+  /** Kinds of tape switched off in the admin (missing = all sold). Kept here because the website reads these rules live. */
+  tapeOff?: TapeType[];
 }
 
 export interface CustomBoxInput {
@@ -272,6 +274,7 @@ export const defaultWebShop = (): WebShop => ({
 
 const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+const TAPES: TapeType[] = ['packing', 'paper', 'printed', 'dispenser'];
 const PLIES: Ply[] = [3, 5, 7, 9];
 
 /** Reads a stored / downloaded web price list, filling anything missing so older or partial data still loads. */
@@ -282,8 +285,10 @@ export function normalizeWebShop(raw: unknown): WebShop {
   const r = (w.rules || {}) as Partial<PriceRules>;
   const conv: Record<string, number> = {};
   for (const [k, v] of Object.entries(r.conversionPerKg || {})) if (typeof v === 'number' && Number.isFinite(v)) conv[k] = v;
+  const tapeOff = arr<TapeType>(r.tapeOff).filter((t) => TAPES.includes(t));
   return {
     rules: {
+      ...(tapeOff.length ? { tapeOff } : {}),
       paper: arr<PaperRate>(r.paper).map((p) => ({ gsm: num(p?.gsm), bf: num(p?.bf), pricePerKg: num(p?.pricePerKg) })),
       conversionPerKg: conv,
       printing: { ...d.rules.printing, ...(r.printing || {}) },
@@ -374,7 +379,7 @@ export function priceCart(cart: CartLine[], products: Product[]): PricedCart {
     const count = Math.floor(Number(c.count));
     const product = products.find((p) => p.id === c.productId && p.active);
     if (!product) {
-      problems.push({ productId: c.productId, message: 'This box is no longer sold online.' });
+      problems.push({ productId: c.productId, message: 'This product is no longer sold online.' });
       continue;
     }
     if (product.spec.soldOut) {

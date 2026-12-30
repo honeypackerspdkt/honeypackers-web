@@ -1,5 +1,5 @@
 import { productSlug } from './pricing';
-import type { BoxColour, Ply, Product } from './types';
+import type { BoxColour, Ply, Product, TapeColour, TapeSpec, TapeType } from './types';
 
 /**
  * Website products that are the same box in brown / white and 3 / 5 ply. Each version is its own product (own price, stock,
@@ -14,7 +14,38 @@ export const BOX_KINDS = [
   { id: 'dates', label: 'Dates', one: 'Dates box' },
 ] as const;
 
-export const boxKind = (id?: string) => BOX_KINDS.find((k) => k.id === id);
+/** Packing tape: its own category; a product is one kind of roll (spec.tape), sold in packs of rolls. */
+export const TAPE_KIND = { id: 'tape', label: 'Tape', one: 'Tape' } as const;
+/** Every category of the shop, in menu order. */
+export const SHOP_KINDS = [...BOX_KINDS, TAPE_KIND] as const;
+
+export const boxKind = (id?: string) => SHOP_KINDS.find((k) => k.id === id);
+
+export const TAPE_COLOURS: { id: TapeColour; label: string }[] = [
+  { id: 'brown', label: 'Brown' },
+  { id: 'clear', label: 'Clear' },
+  { id: 'white', label: 'White' },
+];
+/** Kinds of tape (owner's choice 30 Dec 2026, no masking tape). Each can be switched off in the admin: More → Products. */
+export const TAPE_TYPES: { id: TapeType; label: string }[] = [
+  { id: 'packing', label: 'Packing tape' },
+  { id: 'paper', label: 'Paper tape' },
+  { id: 'printed', label: 'Custom printed tape' },
+  { id: 'dispenser', label: 'Tape dispenser' },
+];
+export const tapeTypeLabel = (t?: TapeType) => TAPE_TYPES.find((x) => x.id === t)?.label ?? 'Tape';
+/** The kinds the owner sells now. */
+export const tapeTypesOn = (rules: { tapeOff?: TapeType[] }) => TAPE_TYPES.filter((t) => !rules.tapeOff?.includes(t.id));
+/** Boxes always; tape only while its kind is switched on. */
+export const isSold = (p: Pick<Product, 'spec'>, rules: { tapeOff?: TapeType[] }) => !p.spec.tape || !rules.tapeOff?.includes(p.spec.tape.type);
+/** "Brown packing tape 48 mm × 65 m", "Tape dispenser for 48 mm tape" */
+export const tapeName = (t: TapeSpec) =>
+  t.type === 'dispenser' ? `Tape dispenser for ${t.width} mm tape` : `${t.type === 'packing' ? `${tapeColourLabel(t.colour)} packing tape` : tapeTypeLabel(t.type)} ${t.width} mm × ${t.metres} m`;
+export const tapeColourLabel = (c?: TapeColour) => TAPE_COLOURS.find((x) => x.id === c)?.label ?? 'Brown';
+type Sold = Pick<Product, 'spec'>;
+export const isTape = (p: Sold) => !!p.spec.tape;
+/** What one piece is called: "box" / "boxes", "roll" / "rolls", "piece" / "pieces" (dispenser). */
+export const pieceWord = (p: Sold, n = 1) => (p.spec.tape?.type === 'dispenser' ? (n === 1 ? 'piece' : 'pieces') : isTape(p) ? (n === 1 ? 'roll' : 'rolls') : n === 1 ? 'box' : 'boxes');
 
 export const colourOf = (p: Pick<Product, 'spec'>): BoxColour => (p.spec.colour === 'white' ? 'white' : 'brown');
 export const colourLabel = (c: BoxColour) => (c === 'white' ? 'White' : 'Brown');
@@ -40,8 +71,8 @@ export function groupProducts(products: Product[]): ProductGroup[] {
   const open = new Map<string, ProductGroup[]>();
   for (const p of products) {
     const kind = p.spec.kind;
-    if (!kind) {
-      groups.push({ slug: p.slug, name: p.name, variants: [p] });
+    if (!kind || p.spec.tape) {
+      groups.push({ slug: p.slug, name: p.name, ...(kind ? { kind } : {}), variants: [p] });
       continue;
     }
     const key = [kind, p.spec.length, p.spec.width, p.spec.height].join('|');

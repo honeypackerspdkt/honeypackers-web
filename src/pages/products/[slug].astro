@@ -2,26 +2,30 @@
 import Base from '../../layouts/Base.astro';
 import { loadProducts } from '../../lib/products';
 import { liveConfig } from '../../lib/price-list';
-import { productJsonLd, productPageHtml } from '../../lib/product-page';
+import { productJsonLd, productPageHtml, similarHtml } from '../../lib/product-page';
 import { site } from '../../site';
 import { groupProducts, type ProductGroup } from '@honeypackers/box-core/product-groups';
 
 // One page per box (its colours and plies are choices on it) known at build time (good for Google); the browser refreshes price and stock.
 export async function getStaticPaths() {
   const { products } = await loadProducts(liveConfig());
-  return groupProducts(products).map((g) => ({ params: { slug: g.slug }, props: { group: g } }));
+  const groups = groupProducts(products);
+  const similar = (g: ProductGroup) => similarHtml(groups, g, (x) => `/products/${x.slug}/`);
+  return groups.map((g) => ({ params: { slug: g.slug }, props: { group: g, similar: similar(g) } }));
 }
-const { group } = Astro.props as { group: ProductGroup };
+const { group, similar } = Astro.props as { group: ProductGroup; similar: string };
 const plies = [...new Set(group.variants.map((v) => v.ply))].join(' / ');
+const tape = group.variants[0].spec.tape;
 const url = new URL(`/products/${group.slug}/`, site.url).href;
 ---
 
 <Base
   title={group.name}
-  description={`${group.name}: ${plies} ply corrugated box in packs. Price per box, board, weight and delivery. GST invoice included.`}
+  description={tape ? `${group.name} in packs. Price and delivery. GST invoice included.` : `${group.name}: ${plies} ply corrugated box in packs. Price per box, board, weight and delivery. GST invoice included.`}
   jsonLd={productJsonLd(group, url, site.name)}
 >
   <div class="container" data-product-root data-slug={group.slug} set:html={productPageHtml(group, group.variants[0])} />
+  <section class="container similar" data-similar set:html={similar} />
 </Base>
 
 <script>

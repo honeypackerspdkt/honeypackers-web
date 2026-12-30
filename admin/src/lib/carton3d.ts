@@ -8,6 +8,7 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  ExtrudeGeometry,
   Group,
   HemisphereLight,
   Mesh,
@@ -20,8 +21,10 @@ import {
   RepeatWrapping,
   Scene,
   ShadowMaterial,
+  Shape,
   SRGBColorSpace,
   TextureLoader,
+  Vector3,
   WebGLRenderer,
   type Material,
   type Texture,
@@ -343,14 +346,18 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
   // walls (face order: +x, -x, +y, -y, +z, -z); every face you can see from outside is the kraft liner, so the
   // corners and the folds into the flaps blend; only the cut edges show the fluting
   const sw = Wd - 2 * T;
+  const st = mailer ? 2 * T : T; // a mailer's side walls are rolled over: two boards, with a fold on top
+  const backH = mailer ? H - T : H; // a mailer's lid is hinged on top of the back wall
   const front = mesh(panel(L, H, T), [out(T, H), out(T, H), edgeMat(L), out(L, T), out(L, H), inn(L, H)]);
   front.position.set(0, 0, Wd / 2 - T / 2);
-  const back = mesh(panel(L, H, T), [out(T, H), out(T, H), edgeMat(L), out(L, T), inn(L, H), out(L, H)]);
-  back.position.set(0, 0, -Wd / 2 + T / 2);
-  const right = mesh(panel(T, H - T, sw), [out(sw, H), inn(sw, H), edgeMat(sw), out(T, sw), P, P]);
-  right.position.set(L / 2 - T / 2, -T / 2, 0);
-  const left = mesh(panel(T, H - T, sw), [inn(sw, H), out(sw, H), edgeMat(sw), out(T, sw), P, P]);
-  left.position.set(-L / 2 + T / 2, -T / 2, 0);
+  const back = mesh(panel(L, backH, T), [out(T, H), out(T, H), edgeMat(L), out(L, T), inn(L, H), out(L, H)]);
+  back.position.set(0, (backH - H) / 2, -Wd / 2 + T / 2);
+  const sideTop = mailer ? out(st, sw) : edgeMat(sw);
+  const sideH = mailer ? H : H - T; // a carton's side flaps lie on its side walls
+  const right = mesh(panel(st, sideH, sw), [out(sw, H), inn(sw, H), sideTop, out(T, sw), P, P]);
+  right.position.set(L / 2 - st / 2, (sideH - H) / 2, 0);
+  const left = mesh(panel(st, sideH, sw), [inn(sw, H), out(sw, H), sideTop, out(T, sw), P, P]);
+  left.position.set(-L / 2 + st / 2, (sideH - H) / 2, 0);
   const bottom = mesh(panel(L - 2 * T, T, sw), [P, P, inn(L, Wd), out(L, Wd), P, P]);
   bottom.position.set(0, -H / 2 + T / 2, 0);
   const seam = mesh(new BoxGeometry(L - 2 * T, 0.1, Math.max(0.6, T * 0.3)), k.seam, false);
@@ -358,6 +365,7 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
   g.add(front, back, right, left, bottom);
   if (!mailer) g.add(seam);
 
+  const topTape: Mesh[] = []; // tape over the opening: gone as soon as the box opens
   // short side flaps on the side walls
   const md = Math.min(Wd / 2, L / 2 - T);
   const minor = (s: 1 | -1) => {
@@ -388,6 +396,7 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
     if (tape) {
       const t = mesh(new BoxGeometry(L + 1, 0.5, tapeW / 2), k.tape, false);
       t.position.set(0, T + 0.45, -s * (fd - T - tapeW / 4));
+      topTape.push(t);
       pv.add(t);
     }
     g.add(pv);
@@ -396,16 +405,72 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
   const flapB = mailer ? null : major(1);
   const flapA = mailer ? null : major(-1);
 
-  // mailer: one lid hinged along the back, its front lip tucked down inside the front wall
+  // mailer (die-cut, as sold: owner's choice 30 Dec 2026): a lid hinged along the back with a flap on each side and a round-cornered
+  // tuck flap in front; closed, all three go down inside the walls and the lid lies level with their tops
   const lid = mailer ? new Group() : null;
+  const ears: Group[] = [];
+  const lip = new Group();
   if (lid) {
-    lid.position.set(0, H / 2, -Wd / 2 + T);
-    const top = mesh(panel(L, T, Wd), [out(T, Wd), out(T, Wd), out(L, Wd), inn(L, Wd), out(L, T), out(L, T)]);
-    top.position.set(0, T / 2, Wd / 2 - T);
-    const lipH = Math.min(H * 0.7, Wd * 0.4);
-    const lip = mesh(panel(L - 4 * T, lipH, T), [edgeMat(lipH), edgeMat(lipH), P, edgeMat(L), out(L, lipH), inn(L, lipH)]);
-    lip.position.set(0, -lipH / 2 + T / 2, Wd - 2.6 * T);
-    lid.add(top, lip);
+    lid.position.set(0, H / 2 - T, -Wd / 2 + T);
+    const lw = L - 2 * st - 0.6 * T;
+    const front = Wd - 2.3 * T; // the lid's front fold, just inside the front wall
+    const top = mesh(panel(lw, T, front + T), [out(T, Wd), out(T, Wd), out(L, Wd), inn(L, Wd), out(L, T), out(L, T)]);
+    top.position.set(0, T / 2, (front - T) / 2);
+    lid.add(top);
+    const deep = H - 2.2 * T;
+    // a flap cut to `pts` ([along the fold, away from the fold], rounded by the third number); outside liner on its +z face
+    const flap = (pts: [number, number, number][], w: number, h: number) => {
+      const shape = new Shape();
+      const at = (a: [number, number, number], b: [number, number, number], r: number) => {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const k = Math.min(r, len / 2) / len;
+        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] as const;
+      };
+      pts.forEach((p, n) => {
+        const a = at(p, pts[(n + pts.length - 1) % pts.length], p[2]);
+        const b = at(p, pts[(n + 1) % pts.length], p[2]);
+        if (n) shape.lineTo(...a);
+        else shape.moveTo(...a);
+        shape.quadraticCurveTo(p[0], p[1], ...b);
+      });
+      shape.closePath();
+      const geo = new ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 14 });
+      // both faces come in one group (back first): split them, and stretch the paper over the whole flap
+      const [caps, rim] = geo.groups;
+      geo.clearGroups();
+      geo.addGroup(0, caps.count / 2, 0);
+      geo.addGroup(caps.count / 2, caps.count / 2, 1);
+      geo.addGroup(rim.start, rim.count, 2);
+      const pos = geo.attributes.position, uv = geo.attributes.uv;
+      for (let n = 0; n < pos.count; n++) uv.setXY(n, pos.getX(n) / w, n < rim.start ? pos.getY(n) / h : pos.getZ(n) / T);
+      return mesh(geo, [inn(w, h), out(w, h), edgeMat(w)]);
+    };
+    // front tuck flap
+    const lipH = Math.min(deep, Wd * 0.42);
+    const lipW = lw - 2.4 * T;
+    const round = Math.min(lipH * 0.75, lipW * 0.25);
+    const lipM = flap([[0, 0, 0], [lipW, 0, 0], [lipW * 0.985, lipH, round], [lipW * 0.015, lipH, round]], lipW, lipH);
+    lipM.scale.y = -1;
+    lipM.position.set(-lipW / 2, 0, -T);
+    lip.position.set(0, T * 0.6, front);
+    lip.add(lipM);
+    lid.add(lip);
+    // side flaps: slanted towards the front, so they slide in past the walls
+    const earH = Math.min(deep, Wd * 0.42);
+    const earW = front - 2.2 * T;
+    for (const s of [1, -1]) {
+      const ear = new Group();
+      const m = flap([[0, 0, 0], [earW, 0, 0], [earW * 0.7, earH, earH * 0.35], [earW * 0.07, earH, earH * 0.2]], earW, earH);
+      m.scale.y = -1;
+      // the shape's x runs from the hinge to the front (z); its outside liner faces away from the box
+      m.rotation.y = -Math.PI / 2;
+      if (s > 0) m.scale.z = -1;
+      m.position.x = s > 0 ? -T : T;
+      ear.position.set((s * lw) / 2, T * 0.6, 0.4 * T);
+      ear.add(m);
+      ears.push(ear);
+      lid.add(ear);
+    }
     g.add(lid);
   }
 
@@ -416,6 +481,7 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
       top.position.set(s * (L / 2 + 0.45), H / 2 + T - drop / 2, 0);
       const bot = mesh(new BoxGeometry(0.5, drop, tapeW), k.tape, false);
       bot.position.set(s * (L / 2 + 0.45), -H / 2 + drop / 2, 0);
+      topTape.push(top);
       g.add(top, bot);
     }
     const under = mesh(new BoxGeometry(L + 1, 0.5, tapeW), k.tape, false);
@@ -471,11 +537,18 @@ export function buildCarton(L: number, H: number, Wd: number, opts: { tape?: boo
     t = Math.min(1, Math.max(0, t));
     const a = ease(Math.min(1, t / 0.6)) * ((115 * Math.PI) / 180);
     const b = ease(Math.min(1, Math.max(0, (t - 0.4) / 0.6))) * ((100 * Math.PI) / 180);
-    if (lid) lid.rotation.x = -a;
+    if (lid) {
+      // the lid lifts first; its flaps spring out once they are clear of the walls
+      lid.rotation.x = -ease(Math.min(1, t / 0.8)) * ((106 * Math.PI) / 180);
+      const f = ease(Math.min(1, Math.max(0, (t - 0.45) / 0.55)));
+      lip.rotation.x = -f * ((42 * Math.PI) / 180);
+      ears.forEach((ear, n) => (ear.rotation.z = (n ? -1 : 1) * f * ((10 * Math.PI) / 180)));
+    }
     if (flapA) flapA.rotation.x = -a;
     if (flapB) flapB.rotation.x = a;
     if (minorR) minorR.rotation.z = -b;
     if (minorL) minorL.rotation.z = b;
+    for (const m of topTape) m.visible = t < 0.01;
   };
 
   return {
@@ -602,6 +675,14 @@ const VB_H = 290;
 const RADIUS = 96; // box-svg.ts: the bounding sphere's radius in the picture
 const DIST = 6; // box-core: camera distance in sphere radii
 
+/** How the picture is zoomed (k) and moved (x, y in picture units) so that an open box still fits. */
+export interface Fit {
+  k: number;
+  x: number;
+  y: number;
+}
+const NO_FIT: Fit = { k: 1, x: 0, y: 0 };
+
 class CartonStage {
   renderer: WebGLRenderer;
   scene = new Scene();
@@ -643,7 +724,70 @@ class CartonStage {
     return this.logoTex;
   }
 
-  show(d: Dims, view: View, art: Partial<Record<BoxSide, Texture>> = {}, look: CartonLook = {}) {
+  sphereKey = '';
+  sphere = { r: 1, c: 0 };
+  /** Fit for a box you can turn: the ball around the open box, half way between closed and open by `open`. */
+  ballFit(d: Dims, view: View, look: CartonLook, open: number): Fit {
+    if (!open || !this.carton) return NO_FIT;
+    const key = this.dimsKey + lookKey(look);
+    if (key !== this.sphereKey) {
+      this.sphereKey = key;
+      this.carton.setOpen(1);
+      const pts = this.points(this.carton.group);
+      const u = 2 / (Math.hypot(d.length, d.width, d.height) || 1);
+      const reach = (c: number) => Math.max(...pts.map((p) => Math.hypot(p.x, p.y - c, p.z)));
+      let c = 0;
+      for (let y = 0; y < d.width + d.height; y += (d.width + d.height) / 60) if (reach(y) < reach(c)) c = y;
+      this.sphere = { r: reach(c) * u, c: c * u };
+    }
+    const k = Math.min(1, 124 / (this.sphere.r * RADIUS));
+    const e = 1 + (k - 1) * open;
+    return { k: e, x: 0, y: this.sphere.c * RADIUS * e * Math.cos(view.pitch) * open };
+  }
+
+  /** Every corner of the box, in the group's own units. */
+  points(group: Group): Vector3[] {
+    const out: Vector3[] = [];
+    const inv = group.matrixWorld.clone();
+    group.updateWorldMatrix(true, true);
+    inv.copy(group.matrixWorld).invert();
+    group.traverse((o) => {
+      const pos = (o as Mesh).geometry?.attributes.position;
+      if (!pos) return;
+      for (let n = 0; n < pos.count; n++) out.push(new Vector3().fromBufferAttribute(pos as BufferAttribute, n).applyMatrix4(o.matrixWorld).applyMatrix4(inv));
+    });
+    return out;
+  }
+
+  /** Fit for a still picture: as large as the open box can be from this side. */
+  tightFit(): Fit {
+    this.root.updateMatrixWorld(true);
+    const m = this.carton!.group.matrixWorld;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of this.points(this.carton!.group)) {
+      p.applyMatrix4(m);
+      const s = (RADIUS * DIST) / (DIST - p.z);
+      x0 = Math.min(x0, p.x * s);
+      x1 = Math.max(x1, p.x * s);
+      y0 = Math.min(y0, -p.y * s);
+      y1 = Math.max(y1, -p.y * s);
+    }
+    const k = Math.min(1.1, 270 / (x1 - x0), 236 / (y1 - y0));
+    return { k, x: (-k * (x0 + x1)) / 2, y: (-k * (y0 + y1)) / 2 };
+  }
+
+  /** Zoom and shift the finished picture (exactly as an SVG transform would). */
+  aim(f: Fit) {
+    this.camera.zoom = f.k;
+    this.camera.updateProjectionMatrix();
+    const e = this.camera.projectionMatrix.elements;
+    e[8] -= (2 * f.x) / VB_W;
+    e[9] += (2 * f.y) / VB_H;
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+  }
+
+  /** Draws the box; `open` 0 … 1. Returns how the picture was fitted (for the size lines drawn over it). */
+  show(d: Dims, view: View, art: Partial<Record<BoxSide, Texture>> = {}, look: CartonLook = {}, open = 0, still = false): Fit {
     const key = `${d.length}x${d.width}x${d.height}${lookKey(look)}`;
     if (key !== this.dimsKey || !this.carton) {
       this.dimsKey = key;
@@ -658,12 +802,17 @@ class CartonStage {
     // the company logo on every box, unless it carries the buyer's own print
     if (!Object.values(art).some(Boolean)) art = this.logoFor(d);
     this.carton.setArt(art);
+    const ball = still ? NO_FIT : this.ballFit(d, view, look, open);
+    this.carton.setOpen(open);
     // box-core: yaw about the vertical axis, then pitch (positive looks down on the top)
     this.root.rotation.set(view.pitch, view.yaw, 0, 'XYZ');
     // the floor sits just under the box's lowest corner, so its shadow touches the box from any angle
     this.root.updateMatrixWorld(true);
     this.floor.position.y = this.bounds.setFromObject(this.carton.group).min.y - 0.004;
+    const f = still && open ? this.tightFit() : ball;
+    this.aim(f);
     this.renderer.render(this.scene, this.camera);
+    return f;
   }
 }
 
@@ -673,7 +822,6 @@ let snapStage: CartonStage | null | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 const snaps = new Map<string, Promise<string | null>>();
 
-/** A picture (blob URL, 360 × 290 at 2×) of a closed carton of these inside sizes, or null without WebGL. */
 /** Sample print for "printed box" pictures: a logo mark and a line of text on the front, in carton ink. */
 function samplePrint(d: Dims, text: string): Texture {
   const p = palette();
@@ -703,8 +851,9 @@ function samplePrint(d: Dims, text: string): Texture {
   );
 }
 
-export function snapshot(d: Dims, view: View, opts: { print?: string } & CartonLook = {}): Promise<string | null> {
-  const key = `${d.length}x${d.width}x${d.height}@${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}${opts.print ? `#${opts.print}` : ''}${lookKey(opts)}`;
+/** A picture (blob URL, 360 × 290 at 2×) of a carton of these inside sizes, closed or open, or null without WebGL. */
+export function snapshot(d: Dims, view: View, opts: { print?: string; open?: boolean } & CartonLook = {}): Promise<string | null> {
+  const key = `${d.length}x${d.width}x${d.height}@${view.yaw.toFixed(3)},${view.pitch.toFixed(3)}${opts.print ? `#${opts.print}` : ''}${lookKey(opts)}${opts.open ? 'open' : ''}`;
   let p = snaps.get(key);
   if (p) return p;
   p = queue.then(
@@ -722,7 +871,7 @@ export function snapshot(d: Dims, view: View, opts: { print?: string } & CartonL
         }
         if (!snapStage) return done(null);
         snapStage.logo = logo;
-        snapStage.show(d, view, opts.print ? { front: samplePrint(d, opts.print) } : {}, opts);
+        snapStage.show(d, view, opts.print ? { front: samplePrint(d, opts.print) } : {}, opts, opts.open ? 1 : 0, true);
         snapStage.renderer.domElement.toBlob((b) => done(b ? URL.createObjectURL(b) : null), 'image/webp', 0.92);
       });
     },
@@ -735,7 +884,8 @@ export function snapshot(d: Dims, view: View, opts: { print?: string } & CartonL
 /* a live carton behind a box picture's SVG (which keeps the size labels and takes the drag) */
 
 export interface LiveCarton {
-  set(d: Dims, view: View, art?: Partial<Record<BoxSide, string>>, look?: CartonLook): void;
+  /** `open` 0 (closed, taped) … 1 (open). Returns how the picture is fitted: draw the size lines through it. */
+  set(d: Dims, view: View, art?: Partial<Record<BoxSide, string>>, look?: CartonLook, open?: number): Fit;
   /** Frees the WebGL context and removes the canvas (when the screen closes). */
   dispose(): void;
 }
@@ -757,11 +907,11 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
 
   const loader = new TextureLoader();
   const textures = new Map<string, Texture>();
-  let last: [Dims, View, Partial<Record<BoxSide, string>>, CartonLook] | null = null;
+  let last: [Dims, View, Partial<Record<BoxSide, string>>, CartonLook, number] | null = null;
 
-  const draw = () => {
-    if (!last) return;
-    const [d, view, urls, look] = last;
+  const draw = (): Fit => {
+    if (!last) return NO_FIT;
+    const [d, view, urls, look, open] = last;
     const art: Partial<Record<BoxSide, Texture>> = {};
     for (const [side, url] of Object.entries(urls) as [BoxSide, string][]) {
       if (!url) continue;
@@ -781,7 +931,7 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
       t.dispose();
       textures.delete(url);
     }
-    stage.show(d, view, art, look);
+    return stage.show(d, view, art, look, open);
   };
 
   const fit = () => {
@@ -805,9 +955,9 @@ export function mountLive(svg: SVGSVGElement): LiveCarton | null {
   fit();
 
   return {
-    set(d, view, art = {}, look = {}) {
-      last = [d, view, art, look];
-      draw();
+    set(d, view, art = {}, look = {}, open = 0) {
+      last = [d, view, art, look, open];
+      return draw();
     },
     dispose() {
       ro.disconnect();

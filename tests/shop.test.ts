@@ -317,8 +317,8 @@ describe('cart of standard products', () => {
     expect(db.order_items.filter((i) => i.order_id === made.id).map((i) => [i.description, i.rate, i.tax_pct])).toEqual([
       ['3 ply box 300×200×150 mm (pack of 100)', 1600, 5],
       ['White box (pack of 100)', 1600, 18],
-      ['Delivery (Pudukkottai), for 5% GST boxes', 150, 5],
-      ['Delivery (Pudukkottai), for 18% GST boxes', 150, 18],
+      ['Delivery (Pudukkottai), for 5% GST items', 150, 5],
+      ['Delivery (Pudukkottai), for 18% GST items', 150, 18],
     ]);
     // 1,750 × 1.05 + 1,750 × 1.18 = 3,902.50
     expect(out.amount).toBe(390250);

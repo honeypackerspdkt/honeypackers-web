@@ -42,6 +42,7 @@ export function effectiveLayers(spec: BoxSpec): PaperLayer[] {
  * - Paper cost= Σ layer weight (kg) × price per kg
  */
 export function calcBox(spec: BoxSpec): BoxResult {
+  if (spec.tape) return { cutSize: 0, deckleSize: 0, sheets: 0, weight: round2(Math.max(0, spec.tape.grams || 0)), bs: 0, paperCost: 0 };
   const L = Math.max(0, spec.length || 0);
   const W = Math.max(0, spec.width || 0);
   const H = Math.max(0, spec.height || 0);

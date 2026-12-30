@@ -1,3 +1,4 @@
+import { pieceWord } from '@honeypackers/box-core/product-groups';
 import { nameIn } from '../lib/units';
 import { cartTotals, deliveryCharge, findZone, priceCart, type WebShop } from '@honeypackers/box-core/pricing';
 import type { Product } from '@honeypackers/box-core/types';
@@ -75,7 +76,7 @@ export async function initCheckout(root: HTMLElement) {
     $('[data-lines]').innerHTML = priced.lines
       .map(
         (l) => `<div class="mini-line">
-          <div><strong>${esc(nameIn(l.product.name, l.product.spec))}</strong><span class="small muted">Pack of ${l.pack.qty} · ${rs(l.pack.price)} a pack · ${l.boxes.toLocaleString('en-IN')} boxes</span></div>
+          <div><strong>${esc(nameIn(l.product.name, l.product.spec))}</strong><span class="small muted">Pack of ${l.pack.qty} · ${rs(l.pack.price)} a pack · ${l.boxes.toLocaleString('en-IN')} ${pieceWord(l.product, l.boxes)}</span></div>
           <strong class="mini-line__amt">${rs(l.amount)}</strong>
           <div class="qty"><button type="button" data-step="-1" data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}" aria-label="One pack less">${icon.minus(16)}</button><span>${l.count}</span><button type="button" data-step="1" data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}" aria-label="One pack more">${icon.plus(16)}</button></div>
           <div style="text-align:right"><button class="linkish small" type="button" data-remove data-id="${esc(l.product.id)}" data-pack="${l.pack.qty}">Remove</button></div>

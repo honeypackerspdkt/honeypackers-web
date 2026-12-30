@@ -1,5 +1,5 @@
 ---
-import { boxImg, nav, productMenu, promises, site } from '../site';
+import { barLinks, boxImg, nav, productMenu, promises, site } from '../site';
 import { icon } from '../lib/icons';
 const path = Astro.url.pathname;
 const current = (href: string) => (href === '/' ? (path === '/' ? 'page' : undefined) : path.startsWith(href) ? 'page' : undefined);
@@ -81,13 +81,13 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
         </button>
         <div class="mnav__panel" id="mnav-products">
           <div class="mnav__groups">
-            {productMenu.map((g) => (
-              <div class="mnav__group">
+            {productMenu.map((g, i) => (
+              <div class:list={['mnav__group', { 'mnav__group--all': i === 2 }]}>
                 <p class="mnav__title">{g.title}</p>
                 {g.items.map((it) => (
                   <a class="mnav__link" href={it.href}>
                     <img src={boxImg(it.img, true)} alt="" width="96" height="60" loading="lazy" decoding="async" />
-                    <span><b>{it.label}</b><small>{it.note}</small></span>
+                    <span><b>{it.label}</b>{it.note && <small>{it.note}</small>}</span>
                   </a>
                 ))}
               </div>
@@ -99,6 +99,7 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
           </div>
         </div>
       </div>
+      {barLinks.map((l) => <a class="mnav__top mnav__cat" href={l.href} data-cat>{l.label}</a>)}
       {nav.slice(1).map((l) => (
         <a class="mnav__top" href={l.href} aria-current={current(l.href)}>
           {l.short ? <><span class="mnav__full">{l.label}</span><span class="mnav__short">{l.short}</span></> : l.label}
@@ -144,6 +145,18 @@ const q = Astro.url.searchParams?.get?.('q') ?? '';
     });
     document.addEventListener('keydown', (e) => e.key === 'Escape' && (acct.open = false));
   }
+
+  // the category being looked at is marked in the menu bar (pages are static: the address says which)
+  const markCat = () =>
+    document.querySelectorAll<HTMLAnchorElement>('[data-cat]').forEach((a) => {
+      const u = new URL(a.href);
+      const [key, value] = [...u.searchParams][0];
+      const on = u.pathname === location.pathname && new URLSearchParams(location.search).get(key) === value;
+      if (on) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  markCat();
+  window.addEventListener('shop-filter', markCat);
 
   // Products dropdown: opens on hover (mouse) and on click / tap; Escape or a click elsewhere closes it.
   const item = document.querySelector<HTMLElement>('[data-mnav]');

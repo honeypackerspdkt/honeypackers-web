@@ -23,7 +23,22 @@ export interface BoxSpec {
   inch?: [number, number, number];
   /** Products: out of stock and not made to order for now: shown on the website but it cannot be ordered. */
   soldOut?: boolean;
+  /** Packing tape instead of a box (kind 'tape'): the box sizes and layers are empty then. */
+  tape?: TapeSpec;
 }
+
+export interface TapeSpec {
+  type: TapeType;
+  /** mm; for a dispenser the widest tape it takes. */
+  width: number;
+  /** Length of tape on one roll (0 for a dispenser). */
+  metres: number;
+  /** One roll with its core (or one dispenser), in grams (for the delivery charge). */
+  grams: number;
+  colour: TapeColour;
+}
+export type TapeColour = 'brown' | 'clear' | 'white';
+export type TapeType = 'packing' | 'paper' | 'printed' | 'dispenser';
 
 export type BoxColour = 'brown' | 'white';
 

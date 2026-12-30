@@ -75,7 +75,7 @@ export function BoxStock() {
 
           {groups.length === 0 && <div className="card mb-5 p-5 text-center text-[14px] text-muted-foreground">No box is kept in stock yet. Open a box under “Made to order” and add the boxes you made.</div>}
           {groups.map((g) => (
-            <Section key={g.ply} title={`${g.ply} ply`} action={<span className="tnum text-[13px] font-semibold text-muted-foreground">{pcs(g.boxes)} in stock</span>}>
+            <Section key={g.ply} title={g.ply ? `${g.ply} ply` : 'Tape'} action={<span className="tnum text-[13px] font-semibold text-muted-foreground">{pcs(g.boxes)} in stock</span>}>
               {layout === 'tiles' ? (
                 <TileGrid>
                   {g.items.map((x) => {

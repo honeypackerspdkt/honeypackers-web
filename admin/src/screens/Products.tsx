@@ -2,14 +2,14 @@ import { nameIn, sizeSearch, sizeText } from '@honeypackers/box-core/units';
 import { SizeInput, withSide } from '../unit';
 import { useMemo, useState } from 'react';
 import { Package, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { calcBox } from '@honeypackers/box-core/calc';
+import { calcBox, emptyLayers } from '@honeypackers/box-core/calc';
 import { gradeLabel, priceCustomBox, productSlug, specForGrade } from '@honeypackers/box-core/pricing';
-import { BOX_KINDS, boxKind, colourLabel, colourOf, variantName } from '@honeypackers/box-core/product-groups';
-import type { BoxSpec, BoxColour, ProductPack } from '@honeypackers/box-core/types';
+import { BOX_KINDS, boxKind, colourLabel, colourOf, isTape, pieceWord, TAPE_COLOURS, TAPE_KIND, TAPE_TYPES, tapeName, tapeTypeLabel, variantName } from '@honeypackers/box-core/product-groups';
+import type { BoxSpec, BoxColour, ProductPack, TapeSpec, TapeType } from '@honeypackers/box-core/types';
 import { useStore, usePerms } from '../store';
 import { useNav } from '../nav';
 import { money, num } from '../lib/format';
-import { Confirm, Empty, Field, Header, List, NumInput, Page, Row, SearchBox, Section, Toggle } from '../ui';
+import { Confirm, Empty, Field, Header, List, NumInput, Page, Row, SearchBox, Section, Segmented, Toggle } from '../ui';
 import { AlertBox, Chips, ListPage, NoMatch, StatCards, Tile, TileGrid, Toolbar, useLayout } from '../list-page';
 import { perBoxPrice } from '../lib/box-stock';
 
@@ -18,25 +18,33 @@ const packsLabel = (packs: ProductPack[], cur: string) => packs.map((k) => `${k.
 /** Board choice that leaves the product's own paper as it is. */
 const KEEP = 'keep';
 
-/** More → Products: standard boxes sold in packs on honeypackers.in. */
+/** More → Products: standard boxes and packing tape sold in packs on honeypackers.in. */
 export function ProductsList() {
-  const { data } = useStore();
+  const { data, updateWeb, toast } = useStore();
   const nav = useNav();
   const cur = data.settings.currency;
   const [q, setQ] = useState('');
   const [ply, setPly] = useState<string>('all');
   const [layout, setLayout] = useLayout('products', 'tiles');
   const all = [...data.products].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
-  const plies = [...new Set(all.map((p) => p.ply))].sort((a, b) => a - b);
+  const boxes = all.filter((p) => !isTape(p));
+  const tapes = all.length - boxes.length;
+  const plies = [...new Set(boxes.map((p) => p.ply))].sort((a, b) => a - b);
   const s = q.trim().toLowerCase();
-  const list = all.filter((p) => (ply === 'all' || String(p.ply) === ply) && (!s || [p.name, sizeSearch(p.spec), p.description, p.slug, boxKind(p.spec.kind)?.label, p.spec.colour].some((x) => x?.toLowerCase().includes(s))));
+  const list = all.filter((p) => (ply === 'all' || (isTape(p) ? 'tape' : String(p.ply)) === ply) && (!s || [p.name, sizeSearch(p.spec), p.description, p.slug, boxKind(p.spec.kind)?.label, p.spec.colour].some((x) => x?.toLowerCase().includes(s))));
   const hidden = all.filter((p) => !p.active);
   const noPrice = all.filter((p) => p.active && !p.packs.some((k) => k.price > 0));
   const add = { label: 'Add product', onClick: () => nav.push({ name: 'product' }) };
   const size = (p: (typeof all)[number]) => sizeText(p.spec, '×');
 
+  const off = data.web.rules.tapeOff ?? [];
+  const setTape = (t: TapeType, on: boolean) => {
+    updateWeb({ ...data.web, rules: { ...data.web.rules, tapeOff: on ? off.filter((x) => x !== t) : [...off, t] } });
+    toast(`${tapeTypeLabel(t)} ${on ? 'is on the website' : 'is off the website'}`);
+  };
+
   return (
-    <ListPage title="Products" subtitle="Standard boxes sold in packs online" back add={all.length > 0 && add}>
+    <ListPage title="Products" subtitle="Boxes and tape sold in packs online" back add={all.length > 0 && add}>
       {all.length === 0 ? (
         <div className="card">
           <Empty
@@ -61,7 +69,7 @@ export function ProductsList() {
           />
           <AlertBox title="Not for sale yet" lines={noPrice.map((p) => <><b>{nameIn(p.name, p.spec)}</b>: add a pack price</>)} />
           <Toolbar search={<SearchBox value={q} onChange={setQ} placeholder="Search size or name…" />} layout={layout} onLayout={setLayout}>
-            <Chips value={ply} onChange={setPly} options={[{ value: 'all', label: 'All', count: all.length }, ...plies.map((x) => ({ value: String(x), label: `${x} ply`, count: all.filter((p) => p.ply === x).length }))]} />
+            <Chips value={ply} onChange={setPly} options={[{ value: 'all', label: 'All', count: all.length }, ...plies.map((x) => ({ value: String(x), label: `${x} ply`, count: boxes.filter((p) => p.ply === x).length })), ...(tapes ? [{ value: 'tape', label: 'Tape', count: tapes }] : [])]} />
           </Toolbar>
           {list.length === 0 ? (
             <NoMatch text="No products match." />
@@ -77,8 +85,8 @@ export function ProductsList() {
                     flag={!p.active ? 'Hidden' : p.spec.soldOut ? 'Out of stock' : p.stockQty != null ? (p.stockQty > 0 ? 'In stock' : 'Out') : undefined}
                     flagTone={!p.active ? 'muted' : p.spec.soldOut || (p.stockQty != null && p.stockQty <= 0) ? 'bad' : 'good'}
                     big={per > 0 ? money(per, cur) : '—'}
-                    unit="/ box"
-                    left={`${p.ply} ply${p.spec.colour ? ` · ${colourLabel(colourOf(p))}` : ''}`}
+                    unit={`/ ${pieceWord(p)}`}
+                    left={p.spec.tape ? tapeTypeLabel(p.spec.tape.type) : `${p.ply} ply${p.spec.colour ? ` · ${colourLabel(colourOf(p))}` : ''}`}
                     right={p.stockQty != null ? `${num(Math.max(0, p.stockQty), 0)} pcs` : 'made to order'}
                     caption={packsLabel(p.packs, cur)}
                     dim={!p.active}
@@ -99,11 +107,21 @@ export function ProductsList() {
               ))}
             </List>
           )}
+          <Section title="Tape on the website">
+            <div className="card space-y-2 p-4">
+              {TAPE_TYPES.map((t) => {
+                const n = all.filter((p) => p.active && p.spec.tape?.type === t.id).length;
+                return <Toggle key={t.id} checked={!off.includes(t.id)} onChange={(on) => setTape(t.id, on)} label={t.label} desc={off.includes(t.id) ? 'Not shown and cannot be ordered' : n ? `${n} product${n === 1 ? '' : 's'}` : 'No products yet: the website offers “ask for a price”'} />;
+              })}
+            </div>
+          </Section>
         </>
       )}
     </ListPage>
   );
 }
+
+const newTape: TapeSpec = { type: 'packing', width: 0, metres: 0, grams: 0, colour: 'brown' };
 
 export function ProductEdit({ id }: { id?: string }) {
   const { data, upsertProduct, deleteProduct, toast } = useStore();
@@ -113,6 +131,12 @@ export function ProductEdit({ id }: { id?: string }) {
   const rules = data.web.rules;
   const existing = id ? data.products.find((x) => x.id === id) : undefined;
 
+  const [what, setWhat] = useState<'box' | 'tape'>(existing?.spec.tape ? 'tape' : 'box');
+  const [tape, setTape] = useState<TapeSpec>(existing?.spec.tape ?? newTape);
+  const [hsn, setHsn] = useState(existing?.spec.tape ? existing.hsn : '');
+  const isRoll = what === 'tape';
+  const isDispenser = isRoll && tape.type === 'dispenser';
+  const one = isRoll ? (isDispenser ? 'piece' : 'roll') : 'box';
   const [size, setSize] = useState<Pick<BoxSpec, 'length' | 'width' | 'height' | 'inch'>>({ length: existing?.spec.length || 0, width: existing?.spec.width || 0, height: existing?.spec.height || 0, inch: existing?.spec.inch });
   const matched = rules.grades.find((g) => existing && g.ply === existing.ply && g.layers.every((l, i) => existing.spec.layers[i]?.gsm === l.gsm && existing.spec.layers[i]?.bf === l.bf))?.id;
   // a board that is not one of the price-list grades stays as it is until another grade is chosen
@@ -135,10 +159,13 @@ export function ProductEdit({ id }: { id?: string }) {
   const grade = rules.grades.find((g) => g.id === gradeId);
   const sizeOk = size.length > 0 && size.width > 0 && size.height > 0;
   const ply = gradeId === KEEP ? existing?.ply : grade?.ply;
-  const spec = useMemo(() => (gradeId === KEEP && existing && sizeOk ? { ...existing.spec, ...size } : grade && sizeOk ? specForGrade(size, grade, rules.paper) ?? specForGrade(size, grade, grade.layers.map((l) => ({ ...l, pricePerKg: 1 }))) : null), [gradeId, existing, grade, size, sizeOk, rules.paper]);
-  const result = spec ? calcBox(spec) : null;
+  const boxSpec = useMemo(() => (gradeId === KEEP && existing && sizeOk ? { ...existing.spec, ...size } : grade && sizeOk ? specForGrade(size, grade, rules.paper) ?? specForGrade(size, grade, grade.layers.map((l) => ({ ...l, pricePerKg: 1 }))) : null), [gradeId, existing, grade, size, sizeOk, rules.paper]);
+  const tapeOk = tape.width > 0 && (tape.metres > 0 || isDispenser) && tape.grams > 0 && /^\d{4,8}$/.test(hsn.trim());
+  const tapeSpec: BoxSpec | null = tapeOk ? { length: 0, width: 0, height: 0, ply: 3, perLayer: false, layers: emptyLayers(), tape: isDispenser ? { ...tape, metres: 0 } : tape } : null;
+  const spec = isRoll ? tapeSpec : boxSpec;
+  const result = spec && !isRoll ? calcBox(spec) : null;
   const sizeWords = sizeText(size, '×');
-  const autoName = !ply || !sizeOk ? '' : kind ? variantName(`${boxKind(kind)?.one ?? 'Box'} ${sizeWords}`, colour, ply) : `${colour === 'white' ? 'White ' : ''}${ply} ply box ${sizeWords}`;
+  const autoName = isRoll ? (tape.width > 0 && (tape.metres > 0 || isDispenser) ? tapeName(tape) : '') : !ply || !sizeOk ? '' : kind ? variantName(`${boxKind(kind)?.one ?? 'Box'} ${sizeWords}`, colour, ply) : `${colour === 'white' ? 'White ' : ''}${ply} ply box ${sizeWords}`;
 
   if (!p.ownerSettings) return <Header title="Products" back />;
 
@@ -152,18 +179,19 @@ export function ProductEdit({ id }: { id?: string }) {
   const canSave = !!spec && validPacks.length > 0;
 
   const save = () => {
-    if (!spec || !ply) return;
+    const savedPly = isRoll ? 3 : ply; // the database wants a ply for every product; tape has none and never shows it
+    if (!spec || !savedPly) return;
     const finalName = name.trim() || autoName;
     upsertProduct({
       id: existing?.id,
       slug: existing?.slug || productSlug(finalName),
       name: finalName,
       description: description.trim(),
-      ply,
+      ply: savedPly,
       // Paper prices stay private: products are public on the website.
-      spec: { ...spec, layers: spec.layers.map((l) => ({ ...l, price: 0 })), kind: kind || undefined, colour: kind || colour === 'white' ? colour : undefined, inch: size.inch, soldOut: soldOut || undefined },
+      spec: isRoll ? { ...spec, kind: TAPE_KIND.id, soldOut: soldOut || undefined } : { ...spec, layers: spec.layers.map((l) => ({ ...l, price: 0 })), kind: kind || undefined, colour: kind || colour === 'white' ? colour : undefined, inch: size.inch, soldOut: soldOut || undefined },
       packs: [...validPacks].sort((a, b) => a.qty - b.qty),
-      hsn: existing?.hsn || data.settings.defaultHsn || '48191010',
+      hsn: isRoll ? hsn.trim() : existing?.hsn || data.settings.defaultHsn || '48191010',
       taxPct,
       stockQty: stock == null ? null : Math.max(0, Math.floor(existing?.stockQty ?? 0)),
       stockMin: stock == null || stockMin == null ? null : Math.max(0, Math.floor(stockMin)),
@@ -180,7 +208,19 @@ export function ProductEdit({ id }: { id?: string }) {
     <>
       <Header title={existing ? nameIn(existing.name, existing.spec) : 'New product'} back />
       <Page>
-        {!rules.grades.length ? (
+        {!existing && (
+          <div className="mb-4">
+            <Segmented<'box' | 'tape'>
+              value={what}
+              onChange={(w) => (setWhat(w), setTaxPct(w === 'tape' ? 18 : data.settings.defaults.taxPct))}
+              options={[
+                { value: 'box', label: 'Box' },
+                { value: 'tape', label: 'Tape' },
+              ]}
+            />
+          </div>
+        )}
+        {!isRoll && !rules.grades.length ? (
           <div className="card p-4 text-[14px]">
             <p className="font-semibold">Add a board grade first</p>
             <p className="mt-1 text-muted-foreground">Products use the board grades from your web price list (More → Web price list).</p>
@@ -190,8 +230,42 @@ export function ProductEdit({ id }: { id?: string }) {
           </div>
         ) : (
           <>
-            <Section title="Box">
+            <Section title={isRoll ? 'Tape' : 'Box'}>
               <div className="card space-y-4 p-4">
+                {isRoll ? (
+                  <>
+                    <Field label="Kind">
+                      <select className="input" value={tape.type} onChange={(e) => setTape({ ...tape, type: e.target.value as TapeType })}>
+                        {TAPE_TYPES.map((t) => (
+                          <option key={t.id} value={t.id}>{t.label}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label={isDispenser ? 'For tape up to' : 'Width'}>
+                        <NumInput aria-label="Tape width" value={tape.width} onValue={(width) => setTape({ ...tape, width })} suffix="mm" />
+                      </Field>
+                      {!isDispenser && <Field label="Length on a roll">
+                        <NumInput aria-label="Tape length" value={tape.metres} onValue={(metres) => setTape({ ...tape, metres })} suffix="m" />
+                      </Field>}
+                      {tape.type === 'packing' && <Field label="Colour">
+                        <select className="input" value={tape.colour} onChange={(e) => setTape({ ...tape, colour: e.target.value as TapeSpec['colour'] })}>
+                          {TAPE_COLOURS.map((c) => (
+                            <option key={c.id} value={c.id}>{c.label}</option>
+                          ))}
+                        </select>
+                      </Field>}
+                      <Field label={`Weight of one ${one}`}>
+                        <NumInput aria-label="Roll weight" value={tape.grams} onValue={(grams) => setTape({ ...tape, grams })} suffix="g" />
+                      </Field>
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">The weight is used for the delivery charge.</p>
+                    <Field label="HSN code" hint="4 to 8 digits, printed on the invoice. Ask your accountant.">
+                      <input className="input" inputMode="numeric" value={hsn} maxLength={8} onChange={(e) => setHsn(e.target.value.replace(/\D/g, ''))} />
+                    </Field>
+                  </>
+                ) : (
+                  <>
                 <div className="grid grid-cols-3 gap-3">
                   {(['length', 'width', 'height'] as const).map((k, i) => (
                     <Field key={k} label={k === 'length' ? 'Length' : k === 'width' ? 'Width' : 'Height'}>
@@ -227,11 +301,13 @@ export function ProductEdit({ id }: { id?: string }) {
                   </select>
                 </Field>
                 {result && <p className="text-[13px] text-muted-foreground">{result.bs > 0 ? `BS ${num(result.bs)} kg/cm² · ` : ''}{num(result.weight)} g per box</p>}
+                  </>
+                )}
                 <Field label="Name on the website" hint={autoName ? `Empty = "${autoName}"` : undefined}>
                   <input className="input" value={name} placeholder={autoName} onChange={(e) => setName(e.target.value)} />
                 </Field>
                 <Field label="Description (optional)">
-                  <textarea className="input min-h-20 py-2.5" value={description} maxLength={600} placeholder="What it suits, e.g. garments, shoes, e-commerce shipping" onChange={(e) => setDescription(e.target.value)} />
+                  <textarea className="input min-h-20 py-2.5" value={description} maxLength={600} placeholder={isRoll ? 'e.g. strength, what it suits' : 'What it suits, e.g. garments, shoes, e-commerce shipping'} onChange={(e) => setDescription(e.target.value)} />
                 </Field>
               </div>
             </Section>
@@ -240,11 +316,11 @@ export function ProductEdit({ id }: { id?: string }) {
               <div className="card p-4">
                 <div className="space-y-2">
                   {packs.map((k, i) => {
-                    const s = suggest(k.qty);
+                    const s = isRoll ? null : suggest(k.qty);
                     return (
                       <div key={i}>
                         <div className="grid grid-cols-[1fr_1.3fr_2.5rem] gap-2">
-                          <NumInput aria-label="Boxes per pack" value={k.qty} onValue={(qty) => setPack(i, { qty: Math.floor(qty) })} suffix="pcs" />
+                          <NumInput aria-label={`${pieceWord({ spec: { tape: isRoll ? tape : undefined } as BoxSpec }, 2)} per pack`} value={k.qty} onValue={(qty) => setPack(i, { qty: Math.floor(qty) })} suffix="pcs" />
                           <NumInput aria-label="Pack price" value={k.price} onValue={(price) => setPack(i, { price })} suffix={cur} />
                           <button aria-label="Remove pack" className="grid h-12 w-10 place-items-center rounded-xl text-muted-foreground active:bg-muted" onClick={() => setPacks((xs) => xs.filter((_, j) => j !== i))}>
                             <Trash2 size={18} />
@@ -255,7 +331,7 @@ export function ProductEdit({ id }: { id?: string }) {
                             <Sparkles size={13} /> Web price list: {money(s, cur)} ({money(s / k.qty, cur)} a box) — use it
                           </button>
                         )}
-                        {k.qty > 0 && k.price > 0 && <p className="mt-0.5 text-[12px] text-muted-foreground">{money(k.price / k.qty, cur)} a box</p>}
+                        {k.qty > 0 && k.price > 0 && <p className="mt-0.5 text-[12px] text-muted-foreground">{money(k.price / k.qty, cur)} a {one}</p>}
                       </div>
                     );
                   })}
@@ -268,7 +344,7 @@ export function ProductEdit({ id }: { id?: string }) {
 
             <Section title="GST">
               <div className="card p-4">
-                <Field label="GST on this box">
+                <Field label={`GST on this ${one}`}>
                   <select className="input" value={taxPct} onChange={(e) => setTaxPct(Number(e.target.value))}>
                     {[...new Set([0, 5, 18, 40, taxPct])].sort((a, b) => a - b).map((r) => (
                       <option key={r} value={r}>{r}%</option>
@@ -281,7 +357,7 @@ export function ProductEdit({ id }: { id?: string }) {
             <Section title="On the website">
               <div className="card space-y-3 p-4">
                 <Toggle checked={active} onChange={setActive} label="Show on the website" />
-                <Toggle checked={soldOut} onChange={setSoldOut} label="Out of stock" desc={soldOut ? 'Shown on the website, but nobody can order it' : 'Turn on to stop orders for this box and keep it on the website'} />
+                <Toggle checked={soldOut} onChange={setSoldOut} label="Out of stock" desc={soldOut ? 'Shown on the website, but nobody can order it' : `Turn on to stop orders for this ${one} and keep it on the website`} />
                 <Toggle checked={stock != null} onChange={(on) => setStock(on ? (existing?.stockQty ?? 0) : null)} label="Keep ready-made stock" desc={stock == null ? 'Made to order: every order is made fresh' : 'Website orders take boxes from stock; when it runs out they are made to order'} />
                 {stock != null && (
                   <>
@@ -307,7 +383,7 @@ export function ProductEdit({ id }: { id?: string }) {
             <button className="btn-primary w-full" disabled={!canSave} onClick={save}>
               Save
             </button>
-            {!canSave && <p className="mt-2 text-center text-[12.5px] text-muted-foreground">Enter the size and at least one pack with a price.</p>}
+            {!canSave && <p className="mt-2 text-center text-[12.5px] text-muted-foreground">{isRoll ? 'Enter the width, length, weight, HSN code and at least one pack with a price.' : 'Enter the size and at least one pack with a price.'}</p>}
             {existing && (
               <button className="btn-danger mt-3 w-full" onClick={() => setConfirmDel(true)}>
                 <Trash2 size={18} /> Delete product

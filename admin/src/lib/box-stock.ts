@@ -52,12 +52,14 @@ export function boxFillPct(p: Pick<Product, 'stockQty' | 'stockMin'>, groupMax: 
   return full > 0 ? Math.min(100, Math.round((q / full) * 100)) : 0;
 }
 
-/** Kept-in-stock products by ply (3, 5, 7 …), each group out/low first. */
-export function boxStockByPly<T extends Pick<Product, 'name' | 'ply' | 'stockQty' | 'stockMin' | 'active'>>(products: T[]) {
+/** Kept-in-stock products by ply (3, 5, 7 …, then tape as 0), each group out/low first. */
+export function boxStockByPly<T extends Pick<Product, 'name' | 'ply' | 'spec' | 'stockQty' | 'stockMin' | 'active'>>(products: T[]) {
   const { tracked } = boxStockList(products);
-  const plies = [...new Set(tracked.map((p) => p.ply))].sort((a, b) => a - b);
+  // tape has no ply: its own group, last (ply 0)
+  const plyOf = (p: T) => (p.spec?.tape ? 0 : p.ply);
+  const plies = [...new Set(tracked.map(plyOf))].sort((a, b) => (a || 99) - (b || 99));
   return plies.map((ply) => {
-    const items = tracked.filter((p) => p.ply === ply);
+    const items = tracked.filter((p) => plyOf(p) === ply);
     return { ply, items, boxes: items.reduce((n, p) => n + Math.max(0, p.stockQty || 0), 0), max: Math.max(0, ...items.map((p) => p.stockQty || 0)) };
   });
 }

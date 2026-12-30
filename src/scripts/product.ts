@@ -1,9 +1,9 @@
 import { findInGroups, groupProducts } from '@honeypackers/box-core/product-groups';
 import { nameIn } from '../lib/units';
-import { catalog, priceList } from '../lib/catalog';
-import { addPacks } from '../lib/add-to-cart';
+import { catalog, groupHref, priceList } from '../lib/catalog';
+import { addPacks, wireTiles } from '../lib/add-to-cart';
 import { addToCart, readCart, writeCart } from '../lib/products';
-import { initProductPage, productPageHtml } from '../lib/product-page';
+import { initProductPage, productPageHtml, similarHtml } from '../lib/product-page';
 
 /** Product page in the browser: loads the live product by slug, renders and wires it. */
 export async function initProduct(root: HTMLElement, slug: string) {
@@ -20,6 +20,15 @@ export async function initProduct(root: HTMLElement, slug: string) {
   const title = () => (document.title = `${nameIn(group.name, product.spec)} | ${document.title.split(' | ').pop()}`);
   title();
   window.addEventListener('unit-change', title);
+  // similar boxes, with live prices (the ones built into the page are from the last deploy)
+  const similar = document.querySelector<HTMLElement>('[data-similar]');
+  if (similar) {
+    const built = new Set(location.pathname.startsWith('/products/') ? groups.map((g) => g.slug) : []);
+    const paint = () => (similar.innerHTML = similarHtml(groups, group, (g) => groupHref(g, built)));
+    paint();
+    wireTiles(similar);
+    window.addEventListener('unit-change', paint);
+  }
   root.querySelector('[data-sample-note]')?.remove();
   if (source === 'sample') root.insertAdjacentHTML('afterbegin', '<p class="notice" style="margin-top:16px">These are <strong>sample products and prices</strong> while our shop is being set up.</p>');
   initProductPage(root, group, product, {

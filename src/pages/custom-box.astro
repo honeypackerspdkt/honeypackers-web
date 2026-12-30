@@ -94,7 +94,7 @@ import { sizeText } from '../lib/units';
         <aside class="config__aside" aria-live="polite">
           <div class="card box3d" style="padding:12px;scroll-margin-top:140px" id="box3d">
             <svg viewBox={`0 0 ${BOX_W} ${BOX_H}`} role="img" tabindex="0" aria-label={boxLabel(start)} data-box set:html={boxSvgInner(start, defaultView)} />
-            <div class="box3d__caption"><span data-box-caption>{sizeText(start)} (L × W × H)</span><span>Drag to turn</span></div>
+            <div class="box3d__caption"><span data-box-caption>{sizeText(start)} (L × W × H)</span><button type="button" class="box3d__open" data-open-box hidden>Close the box</button><span>Drag to turn</span></div>
           </div>
 
           <div class="card" data-result>

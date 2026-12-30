@@ -1,4 +1,4 @@
-import type { CartonLook } from './carton3d';
+import type { CartonLook, Fit } from './carton3d';
 import type { BoxSide, Dims, View } from '@honeypackers/box-core/box3d';
 import { CARTON_LOGO } from './carton-logo';
 
@@ -9,7 +9,7 @@ import { CARTON_LOGO } from './carton-logo';
  */
 export interface LiveHandle {
   on: boolean;
-  set(d: Dims, view: View, art?: Partial<Record<BoxSide, string>>, look?: CartonLook): void;
+  set(d: Dims, view: View, art?: Partial<Record<BoxSide, string>>, look?: CartonLook, open?: number): Fit | void;
 }
 
 export function liveCarton(svg: SVGSVGElement, redraw: () => void): LiveHandle {

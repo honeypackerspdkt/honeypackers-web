@@ -56,6 +56,10 @@ export function boxSvgInner(d: SizedDims, view: View, showDims = true, art: Part
   return out.join('');
 }
 
+/** Size lines moved and zoomed with the 3D picture behind them (an open box is drawn a little smaller); the numbers keep their size. */
+export const fitted = (inner: string, f: { k: number; x: number; y: number } | void) =>
+  !f || (f.k === 1 && !f.x && !f.y) ? inner : `<g style="--k:${f.k.toFixed(4)}" transform="translate(${(CX + f.x).toFixed(2)} ${(CY + f.y).toFixed(2)}) scale(${f.k.toFixed(4)}) translate(${-CX} ${-CY})">${inner}</g>`;
+
 /** Size lines and numbers only (drawn over the live 3D carton). */
 function dimsSvg(d: SizedDims, pr: ReturnType<typeof project>): string {
   const out: string[] = [];
@@ -79,8 +83,8 @@ function dimsSvg(d: SizedDims, pr: ReturnType<typeof project>): string {
   return out.join('');
 }
 
-/** `data-carton` value for a tile picture: L,W,H,yaw,pitch;look, look = white / mailer / whitemailer (scripts/carton-tiles.ts swaps in the 3D carton). */
-export const cartonData = (d: Dims, view: View, look: { colour?: string; mailer?: boolean } = {}) =>
-  [d.length, d.width, d.height, view.yaw, view.pitch].join(',') + (look.colour === 'white' || look.mailer ? `;${look.colour === 'white' ? 'white' : ''}${look.mailer ? 'mailer' : ''}` : '');
+/** `data-carton` value for a tile picture: L,W,H,yaw,pitch;look, look = open (or nothing: closed) + white / mailer (scripts/carton-tiles.ts swaps in the 3D carton). */
+export const cartonData = (d: Dims, view: View, look: { colour?: string; mailer?: boolean } = {}, open = true) =>
+  `${[d.length, d.width, d.height, view.yaw, view.pitch].join(',')};${open ? 'open' : ''}${look.colour === 'white' ? 'white' : ''}${look.mailer ? 'mailer' : ''}`;
 
 export const boxLabel = (d: SizedDims) => `3D box ${sizeText(d, ' by ')}. Drag or use the arrow keys to turn it.`;

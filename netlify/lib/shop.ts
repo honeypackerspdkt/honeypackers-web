@@ -9,6 +9,7 @@ import type { BoxSpec, PrintKind } from '../../packages/box-core/src/types';
 import { orderView, ordersFromRows } from '../../src/lib/account';
 import { fromDb, type DeliveryZoneRow, type PriceRulesRow } from '../../src/lib/price-list';
 import { productFromRow } from '../../src/lib/products';
+import { isSold } from '../../packages/box-core/src/product-groups';
 
 export interface ShopEnv {
   SUPABASE_URL: string;
@@ -297,7 +298,7 @@ export function createShop(d: ShopDeps) {
       const zones = await c.rest<DeliveryZoneRow[]>(`delivery_zones?org_id=eq.${org}&active=eq.true&deleted_at=is.null&select=*`);
       const shop: WebShop = fromDb(rules, zones);
       if (!shop.showPrices) bad(400, 'Online prices are switched off. Please send an enquiry.');
-      const products = (await c.rest<Row[]>(`products?org_id=eq.${org}&active=eq.true&deleted_at=is.null&select=*`)).map(productFromRow);
+      const products = (await c.rest<Row[]>(`products?org_id=eq.${org}&active=eq.true&deleted_at=is.null&select=*`)).map(productFromRow).filter((p) => isSold(p, shop.rules));
       const priced = priceCart(cart, products);
       if (priced.problems.length) bad(409, priced.problems[0].message);
       const pin = String(b.pincode || '').replace(/\s/g, '');
@@ -312,7 +313,7 @@ export function createShop(d: ShopDeps) {
       const items = [
         ...priced.lines.map((l) => ({ description: `${l.product.name} (pack of ${l.pack.qty})${l.madeToOrder > 0 && l.product.stockQty != null ? `, ${l.madeToOrder} made to order` : ''}`, qty: l.count, rate: l.pack.price, hsn: l.product.hsn || '48191010', unit: 'Pack', spec: publicSpec(l.product.spec), product_id: l.product.id, pack_qty: l.pack.qty, tax_pct: l.product.taxPct })),
         // boxes with different GST rates: delivery is shared over them, one line per rate
-        ...totals.deliveryParts.map((r) => ({ description: `Delivery (${zone.name})${totals.deliveryParts.length > 1 ? `, for ${r.rate}% GST boxes` : ''}`, qty: 1, rate: r.amount, tax_pct: r.rate })),
+        ...totals.deliveryParts.map((r) => ({ description: `Delivery (${zone.name})${totals.deliveryParts.length > 1 ? `, for ${r.rate}% GST items` : ''}`, qty: 1, rate: r.amount, tax_pct: r.rate })),
       ];
       const made = await c.rpc<{ id: string; number: string }>('web_create_order', {
         p_org: org,
@@ -320,7 +321,7 @@ export function createShop(d: ShopDeps) {
         p_items: items,
         p_delivery: { pincode: pin, zone: zone.name, mode: zone.mode, charge: delivery, days: zone.days },
         p_tax_pct: totals.taxes.length === 1 ? totals.taxes[0].rate : TAX_PCT,
-        p_notes: 'Ordered on the website (standard boxes)',
+        p_notes: 'Ordered on the website (standard products)',
       });
       return json(200, await checkoutFor(made.id, made.number, advanceAmount(totals.total, shop.advancePct), await contactOf(u), u.email));
     }),

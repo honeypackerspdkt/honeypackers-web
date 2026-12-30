@@ -1,8 +1,9 @@
 import { checkoutTotals, deliveryCharge, findZone, gradeLabel, priceCustomBox, slabFor, slabTable, type WebShop } from '@honeypackers/box-core/pricing';
 import { clampPitch, defaultView, SIDE_VIEW, type View } from '@honeypackers/box-core/box3d';
 import { defaultCompany } from '@honeypackers/box-core/company';
-import { boxLabel, boxSvgInner } from '../lib/box-svg';
+import { boxLabel, boxSvgInner, fitted } from '../lib/box-svg';
 import { mmInText, sizeText, toInch, toMm, unit } from '../lib/units';
+import { boxOpener } from '../lib/box-open';
 import { liveCarton, type LiveHandle } from '../lib/carton-live';
 import { liveConfig, loadPriceList, samplePriceList } from '../lib/price-list';
 import { quoteText } from '../lib/quote-text';
@@ -26,6 +27,8 @@ export async function initConfigurator(root: HTMLElement) {
   let canBuy = false;
   let liveLoaded = false;
   let live: LiveHandle = { on: false, set: () => {} }; // the 3D carton, once three.js has loaded
+  const openBtn = $<HTMLButtonElement>('[data-open-box]');
+  const opener = boxOpener(svg, openBtn, () => drawBox());
   const designer = createDesigner(root.querySelector<HTMLElement>('[data-art]')!, {
     change: () => update(),
     // Turn the 3D box to the side being designed.
@@ -118,8 +121,10 @@ export async function initConfigurator(root: HTMLElement) {
     const s = read();
     const dims = { length: s.length || 300, width: s.width || 200, height: s.height || 150 };
     const art = designer.sideArt();
-    svg.innerHTML = boxSvgInner(dims, view, true, art, live.on);
-    live.set(dims, view, art);
+    // a design on the top is printed across the closed flaps, so the box stays closed for it
+    const fit = live.set(dims, view, art, {}, art.top ? 0 : opener.t);
+    svg.innerHTML = fitted(boxSvgInner(dims, view, true, art, live.on), fit);
+    openBtn.hidden = !live.on || Boolean(art.top);
     svg.setAttribute('aria-label', boxLabel(dims));
     $('[data-box-caption]').textContent = `${sizeText(dims)} (L × W × H)`;
   };
